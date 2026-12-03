@@ -1,12 +1,9 @@
 ﻿import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api } from '../services/api';
+import { supabase } from '../services/supabaseClient';
 
 export default function Login() {
-  const [credenciais, setCredenciais] = useState({
-    email: '',
-    password: ''
-  });
+  const [credenciais, setCredenciais] = useState({ email: '', password: '' });
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState('');
   const navigate = useNavigate();
@@ -21,32 +18,40 @@ export default function Login() {
     setErro('');
 
     try {
-      const res = await api.post('/auth/login', {
-        email: credenciais.email,
-        senha: credenciais.password
+      const emailNorm = credenciais.email.trim().toLowerCase();
+      const { data: authData, error: authErr } = await supabase.auth.signInWithPassword({
+        email: emailNorm,
+        password: credenciais.password
       });
 
-      const usuario = res?.usuario;
-      const token = res?.token;
-
-      if (!token || !usuario) {
-        throw new Error('Resposta de autenticação inválida do servidor.');
+      if (authErr || !authData?.session) {
+        throw new Error(authErr?.message || 'E-mail ou senha inválidos.');
       }
 
-      const papelFinal = (usuario.papel || 'USER').toUpperCase();
+      const { data: perfil, error: perfilErr } = await supabase
+        .from('usuarios')
+        .select('id, nome, email, papel, ativo')
+        .ilike('email', emailNorm)
+        .maybeSingle();
 
+      if (perfilErr || !perfil || perfil.ativo === false) {
+        await supabase.auth.signOut();
+        throw new Error('Usuário inativo ou sem perfil vinculado no sistema.');
+      }
+
+      const papelFinal = (perfil.papel || 'USER').toUpperCase();
       const sessao = {
-        token,
-        expiresAt: res.expiresAt,
-        nome: usuario.nome,
-        email: usuario.email,
+        token: authData.session.access_token,
+        expiresAt: authData.session.expires_at ? authData.session.expires_at * 1000 : null,
+        nome: perfil.nome,
+        email: perfil.email,
         papel: papelFinal,
         usuario: {
-          id: usuario.id,
-          nome: usuario.nome,
-          email: usuario.email,
+          id: perfil.id,
+          nome: perfil.nome,
+          email: perfil.email,
           papel: papelFinal,
-          ativo: usuario.ativo !== false
+          ativo: perfil.ativo !== false
         }
       };
 
@@ -129,4 +134,3 @@ export default function Login() {
     </div>
   );
 }
-
