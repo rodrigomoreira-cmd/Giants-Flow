@@ -20,7 +20,21 @@ const app = express();
 const PORT = process.env.PORT || 8080;
 const PUBLIC_DIR = path.join(__dirname, '../public');
 
-app.use(cors());
+const origensPermitidas = String(process.env.CORS_ORIGIN || '')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin || origensPermitidas.length === 0) return callback(null, true);
+    if (origensPermitidas.includes(origin) || origin.endsWith('.pages.dev')) {
+      return callback(null, true);
+    }
+    return callback(new Error('Origem não autorizada pelo CORS'));
+  },
+  credentials: true
+}));
 app.use(express.json({
   limit: '25mb',
   verify: (req, _res, buf) => {

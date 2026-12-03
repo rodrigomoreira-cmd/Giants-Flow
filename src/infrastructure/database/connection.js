@@ -3,55 +3,73 @@ const { Pool } = require('pg');
 const { AsyncLocalStorage } = require('async_hooks');
 require('dotenv').config();
 
-// Trava de integridade: bloqueia inicialização se a senha não vier do ambiente
-if (!process.env.DB_PASSWORD) {
-  console.error('❌ [FATAL] DB_PASSWORD não definida nas variáveis de ambiente. Inicialização abortada.');
+const hasDatabaseUrl = Boolean(String(process.env.DATABASE_URL || '').trim());
+if (!hasDatabaseUrl && !process.env.DB_PASSWORD) {
+  console.error('❌ ERRO FATAL: Defina DATABASE_URL ou DB_PASSWORD nas variáveis de ambiente.');
   process.exit(1);
 }
 
+let dbHostname = '';
+try {
+  if (hasDatabaseUrl) {
+    dbHostname = new URL(process.env.DATABASE_URL).hostname;
+  }
+} catch (_) {}
+
+const isLocalDb =
+  !hasDatabaseUrl ||
+  !dbHostname ||
+  dbHostname === 'localhost' ||
+  dbHostname === '127.0.0.1' ||
+  !dbHostname.includes('.');
+
+const useSsl =
+  String(process.env.DB_SSL || '').toLowerCase() === 'true' || !isLocalDb;
+
+const poolConfig = hasDatabaseUrl
+  ? {
+      connectionString: process.env.DATABASE_URL,
+      max: Number(process.env.DB_POOL_MAX) || 5,
+      idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 10000,
+      ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {})
+    }
+  : {
+      host: process.env.DB_HOST || 'localhost',
+      port: Number(process.env.DB_PORT) || 5432,
+      user: process.env.DB_USER || 'postgres',
+      password: process.env.DB_PASSWORD,
+      database: process.env.DB_NAME || 'evento_operacao',
+      max: Number(process.env.DB_POOL_MAX) || 10,
+      idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 5000
+    };
+
+const pool = new Pool(poolConfig);
 const rlsStorage = new AsyncLocalStorage();
 
-const pool = new Pool({
-  host: process.env.DB_HOST || 'postgres',
-  port: Number(process.env.DB_PORT) || 5432,
-  user: process.env.DB_USER || 'app_evento_user',
-  password: process.env.DB_PASSWORD,
-  database: process.env.DB_DATABASE || process.env.DB_NAME || 'evento_operacao',
-  max: 10,
-  idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 5000,
-});
+function wrapClient(client) {
+  if (client.__rlsWrapped) return client;
+  client.__rlsWrapped = true;
 
-pool.on('error', (err) => {
-  console.error('🔴 Erro inesperado no Pool do PostgreSQL:', err.message);
-});
-
-function resolverContextoRLS(store) {
-  if (!store) {
-    return { userId: '', userRole: 'SYSTEM' };
-  }
-  if (store.userId) {
-    return {
-      userId: String(store.userId),
-      userRole: String(store.userRole || 'USER').toUpperCase(),
-    };
-  }
-  return {
-    userId: '',
-    userRole: String(store.userRole || 'ANON').toUpperCase(),
+  const originalRelease = client.release.bind(client);
+  client.release = async (err) => {
+    try {
+      if (!err) {
+        await client.query("RESET app.current_user_id; RESET app.user_role;");
+      }
+    } catch (_) {
+      // Ignora erro caso a conexão já esteja encerrada
+    }
+    return originalRelease(err);
   };
+  return client;
 }
 
-function wrapClient(client) {
-  const originalRelease = client.release.bind(client);
-
-  client.release = function(err) {
-    client.query("SELECT set_config('app.current_user_id', '', false), set_config('app.user_role', '', false)")
-      .catch(() => {})
-      .finally(() => originalRelease(err));
-  };
-
-  return client;
+function resolverContextoRLS(store) {
+  const userId = store?.userId != null ? String(store.userId) : '';
+  const userRole = store?.userRole ? String(store.userRole).toUpperCase() : 'ANON';
+  return { userId, userRole };
 }
 
 const originalConnect = pool.connect.bind(pool);

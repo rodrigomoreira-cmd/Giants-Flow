@@ -53,8 +53,9 @@ function validarAmbienteSeguro(env = process.env) {
   }
 
   const dbPass = String(env.DB_PASSWORD || '').trim();
-  if (!dbPass && isProd) {
-    errosFatais.push('DB_PASSWORD obrigatório ausente em ambiente de produção.');
+  const dbUrl = String(env.DATABASE_URL || '').trim();
+  if (!dbPass && !dbUrl && isProd) {
+    errosFatais.push('DATABASE_URL ou DB_PASSWORD obrigatório ausente em ambiente de produção.');
   } else if (isProd && SEGREDOS_FRACOS.has(dbPass.toLowerCase())) {
     avisos.push('DB_PASSWORD está utilizando uma senha simples/padrão; recomenda-se rotacionar no .env.');
   }

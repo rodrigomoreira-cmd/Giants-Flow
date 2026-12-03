@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
 import { useTurma } from '../context/TurmaContext';
+import { calcularRankingMomentos } from '../domain';
 import { formatarEventoAoVivo, tempoRelativo } from '../components/NotificationBell';
 
 const ROTAS_SISTEMA = {
