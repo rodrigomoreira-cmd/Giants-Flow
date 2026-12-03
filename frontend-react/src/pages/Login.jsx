@@ -44,6 +44,62 @@ async function sincronizarPerfilGoogle(session) {
   return sessao;
 }
 
+export function AuthCallbackPopup() {
+  useEffect(() => {
+    const finalizarPopup = async () => {
+      const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      const queryParams = new URLSearchParams(window.location.search);
+      const oauthError = queryParams.get('error_description') || hashParams.get('error_description');
+
+      if (oauthError) {
+        const msg = decodeURIComponent(oauthError.replace(/\+/g, ' '));
+        if (window.opener) {
+          window.opener.postMessage({ type: 'GIANTS_OAUTH_ERROR', error: msg }, window.location.origin);
+          window.close();
+        }
+        return;
+      }
+
+      const { data } = await supabase.auth.getSession();
+      if (data?.session && window.opener) {
+        window.opener.postMessage(
+          {
+            type: 'GIANTS_OAUTH_SUCCESS',
+            access_token: data.session.access_token,
+            refresh_token: data.session.refresh_token
+          },
+          window.location.origin
+        );
+        window.close();
+      }
+    };
+
+    finalizarPopup();
+
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session && window.opener) {
+        window.opener.postMessage(
+          {
+            type: 'GIANTS_OAUTH_SUCCESS',
+            access_token: session.access_token,
+            refresh_token: session.refresh_token
+          },
+          window.location.origin
+        );
+        window.close();
+      }
+    });
+
+    return () => sub?.subscription?.unsubscribe();
+  }, []);
+
+  return (
+    <div style={{ display: 'flex', height: '100vh', alignItems: 'center', justifyContent: 'center', fontFamily: 'sans-serif', color: '#475569' }}>
+      Concluindo autenticação corporativa...
+    </div>
+  );
+}
+
 export default function Login() {
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState('');
@@ -52,61 +108,61 @@ export default function Login() {
   useEffect(() => {
     let ativo = true;
 
-    const verificarRetornoOAuth = async () => {
-      const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-      const queryParams = new URLSearchParams(window.location.search);
-      const oauthError = queryParams.get('error_description') || hashParams.get('error_description');
-      if (oauthError && ativo) {
-        setErro(decodeURIComponent(oauthError.replace(/\+/g, ' ')));
-        return;
+    const processarSessao = async (session) => {
+      if (!session || !ativo) return;
+      setCarregando(true);
+      setErro('');
+      try {
+        await sincronizarPerfilGoogle(session);
+        if (ativo) navigate('/home', { replace: true });
+      } catch (err) {
+        if (ativo) setErro(err.message);
+      } finally {
+        if (ativo) setCarregando(false);
       }
+    };
 
-      const { data } = await supabase.auth.getSession();
-      if (data?.session && ativo) {
+    supabase.auth.getSession().then(({ data }) => {
+      if (data?.session) processarSessao(data.session);
+    });
+
+    const onPopupMessage = async (event) => {
+      if (event.origin !== window.location.origin) return;
+      if (event.data?.type === 'GIANTS_OAUTH_ERROR') {
+        setErro(event.data.error || 'Falha na autenticação com o Google.');
+        setCarregando(false);
+      } else if (event.data?.type === 'GIANTS_OAUTH_SUCCESS') {
         setCarregando(true);
-        try {
-          await sincronizarPerfilGoogle(data.session);
-          if (ativo) navigate('/home', { replace: true });
-        } catch (err) {
-          if (ativo) setErro(err.message);
-        } finally {
-          if (ativo) setCarregando(false);
+        const { data, error } = await supabase.auth.setSession({
+          access_token: event.data.access_token,
+          refresh_token: event.data.refresh_token
+        });
+        if (error) {
+          setErro(error.message);
+          setCarregando(false);
+        } else if (data?.session) {
+          await processarSessao(data.session);
         }
       }
     };
 
-    verificarRetornoOAuth();
-
-    const { data: listener } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session && ativo) {
-        setCarregando(true);
-        setErro('');
-        try {
-          await sincronizarPerfilGoogle(session);
-          if (ativo) navigate('/home', { replace: true });
-        } catch (err) {
-          if (ativo) setErro(err.message);
-        } finally {
-          if (ativo) setCarregando(false);
-        }
-      }
-    });
-
+    window.addEventListener('message', onPopupMessage);
     return () => {
       ativo = false;
-      listener?.subscription?.unsubscribe();
+      window.removeEventListener('message', onPopupMessage);
     };
   }, [navigate]);
 
-  const entrarComGoogle = async () => {
+  const abrirModalGoogle = async () => {
     setCarregando(true);
     setErro('');
 
     try {
-      const { error } = await supabase.auth.signInWithOAuth({
+      const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${window.location.origin}/login`,
+          redirectTo: `${window.location.origin}/auth/callback`,
+          skipBrowserRedirect: true,
           queryParams: {
             hd: 'grupoacelerador.com.br',
             prompt: 'select_account'
@@ -114,7 +170,31 @@ export default function Login() {
         }
       });
 
-      if (error) throw error;
+      if (error || !data?.url) throw error || new Error('Não foi possível gerar a URL de login.');
+
+      const largura = 500;
+      const altura = 620;
+      const left = Math.round(window.screenX + (window.outerWidth - largura) / 2);
+      const top = Math.round(window.screenY + (window.outerHeight - altura) / 2);
+
+      const popup = window.open(
+        data.url,
+        'giants-google-oauth',
+        `width=${largura},height=${altura},left=${left},top=${top},menubar=no,toolbar=no,location=yes,status=no`
+      );
+
+      if (!popup || popup.closed) {
+        setErro('O navegador bloqueou a janela modal de login. Permita popups para este site e tente novamente.');
+        setCarregando(false);
+        return;
+      }
+
+      const monitorFechamento = setInterval(() => {
+        if (popup.closed) {
+          clearInterval(monitorFechamento);
+          setCarregando(false);
+        }
+      }, 500);
     } catch (err) {
       setErro(err.message || 'Falha ao iniciar autenticação com o Google.');
       setCarregando(false);
@@ -144,7 +224,7 @@ export default function Login() {
 
         <button
           type="button"
-          onClick={entrarComGoogle}
+          onClick={abrirModalGoogle}
           disabled={carregando}
           style={{
             width: '100%',
@@ -171,11 +251,11 @@ export default function Login() {
             <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
             <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
           </svg>
-          {carregando ? 'Conectando ao Google...' : 'Entrar com Google Corporativo'}
+          {carregando ? 'Aguardando seleção no modal...' : 'Entrar com Google Corporativo'}
         </button>
 
         <p style={{ marginTop: '1.5rem', fontSize: '0.78rem', color: '#94a3b8' }}>
-          Autenticação protegida via Google Workspace • Grupo Acelerador
+          Autenticação em janela segura • Grupo Acelerador
         </p>
       </div>
     </div>

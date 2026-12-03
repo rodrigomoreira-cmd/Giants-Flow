@@ -9,7 +9,7 @@ import { SystemModalProvider } from './context/ModalContext';
 import { useRealtimeSync } from './hooks/useRealtimeSync';
 import { supabase } from './lib/supabase';
 
-import Login from './pages/Login';
+import Login, { AuthCallbackPopup } from './pages/Login';
 import Home from './pages/Home';
 import ProposalContractPdf from './pages/ProposalContractPdf';
 import FichaPdf from './pages/FichaPdf';
@@ -125,6 +125,7 @@ export default function App() {
           <MenuProvider>
             <Routes>
               <Route path="/login" element={<Login />} />
+              <Route path="/auth/callback" element={<AuthCallbackPopup />} />
 
               {/* Rotas Oficiais GIANTS Flow */}
               <Route path="/home" element={<RotaProtegida><LayoutComSidebar><Home /></LayoutComSidebar></RotaProtegida>} />
