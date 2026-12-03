@@ -1,16 +1,18 @@
-import ProposalContractPdf from './pages/ProposalContractPdf';
-import FichaPdf from './pages/FichaPdf';
-﻿import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
-import { TurmaProvider } from './context/TurmaContext';
+import { TurmaProvider, useTurma } from './context/TurmaContext';
 import { MenuProvider } from './context/MenuContext';
 import { SystemModalProvider } from './context/ModalContext';
+import { useRealtimeSync } from './hooks/useRealtimeSync';
+import { supabase } from './lib/supabase';
 
 import Login from './pages/Login';
 import Home from './pages/Home';
+import ProposalContractPdf from './pages/ProposalContractPdf';
+import FichaPdf from './pages/FichaPdf';
 
 const Companies = lazy(() => import('./pages/Companies'));
 const CompanyDetail = lazy(() => import('./pages/CompanyDetail'));
@@ -27,59 +29,71 @@ const AdminCohorts = lazy(() => import('./pages/AdminCohorts'));
 const AdminRules = lazy(() => import('./pages/AdminRules'));
 const AuditLogs = lazy(() => import('./pages/AuditLogs'));
 
-function RotaAdmin({ children }) {
+function lerSessaoValida() {
   try {
     const raw = localStorage.getItem('sessao_operador');
-    const s = raw ? JSON.parse(raw) : null;
-    const papel = String(s?.usuario?.papel || s?.papel || '').toUpperCase();
-    if (!s) return <Navigate to="/login" replace />;
-    if (papel !== 'ADMIN') return <Navigate to="/home" replace />;
-    return children;
-  } catch (_) {
-    return <Navigate to="/home" replace />;
+    if (!raw) return null;
+    const s = JSON.parse(raw);
+    const email = String(s?.email || s?.usuario?.email || '').trim().toLowerCase();
+    if (!email.endsWith('@grupoacelerador.com.br')) {
+      localStorage.removeItem('sessao_operador');
+      return null;
+    }
+    return s;
+  } catch {
+    return null;
   }
+}
+
+function RotaAdmin({ children }) {
+  const s = lerSessaoValida();
+  if (!s) return <Navigate to="/login" replace />;
+  const papel = String(s?.usuario?.papel || s?.papel || '').toUpperCase();
+  return papel === 'ADMIN' ? children : <Navigate to="/home" replace />;
 }
 
 function RotaSemFinanceiro({ children }) {
-  try {
-    const raw = localStorage.getItem('sessao_operador');
-    const s = raw ? JSON.parse(raw) : null;
-    if (!s) return <Navigate to="/login" replace />;
-    const papel = String(s?.usuario?.papel || s?.papel || '').toUpperCase();
-    if (papel === 'FINANCEIRO') return <Navigate to="/home" replace />;
-    return children;
-  } catch (_) {
-    return <Navigate to="/home" replace />;
-  }
+  const s = lerSessaoValida();
+  if (!s) return <Navigate to="/login" replace />;
+  const papel = String(s?.usuario?.papel || s?.papel || '').toUpperCase();
+  return papel === 'FINANCEIRO' ? <Navigate to="/home" replace /> : children;
 }
 
 function RotaFinanceiroOuAdmin({ children }) {
-  try {
-    const raw = localStorage.getItem('sessao_operador');
-    const s = raw ? JSON.parse(raw) : null;
-    if (!s) return <Navigate to="/login" replace />;
-    const papel = String(s?.usuario?.papel || s?.papel || '').toUpperCase();
-    if (!['ADMIN', 'FINANCEIRO'].includes(papel)) return <Navigate to="/home" replace />;
-    return children;
-  } catch (_) {
-    return <Navigate to="/home" replace />;
-  }
+  const s = lerSessaoValida();
+  if (!s) return <Navigate to="/login" replace />;
+  const papel = String(s?.usuario?.papel || s?.papel || '').toUpperCase();
+  return ['ADMIN', 'FINANCEIRO'].includes(papel) ? children : <Navigate to="/home" replace />;
 }
 
 function RotaProtegida({ children }) {
-  const sessao = localStorage.getItem('sessao_operador');
-  return sessao ? children : <Navigate to="/login" replace />;
+  return lerSessaoValida() ? children : <Navigate to="/login" replace />;
 }
 
 function LayoutComSidebar({ children }) {
+  const { turmaSelecionada } = useTurma();
   const [isModoTv, setIsModoTv] = React.useState(
     () => new URLSearchParams(window.location.search).get('tv') === '1'
   );
 
+  // Realtime ativo globalmente para todos os operadores conectados
+  useRealtimeSync(turmaSelecionada?.id || null);
+
   React.useEffect(() => {
     const onTvMode = (e) => setIsModoTv(Boolean(e.detail));
     window.addEventListener('warroom-tv-mode', onTvMode);
-    return () => window.removeEventListener('warroom-tv-mode', onTvMode);
+
+    const { data: authSub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        localStorage.removeItem('sessao_operador');
+        window.location.href = '/login';
+      }
+    });
+
+    return () => {
+      window.removeEventListener('warroom-tv-mode', onTvMode);
+      authSub?.subscription?.unsubscribe();
+    };
   }, []);
 
   return (
@@ -108,40 +122,40 @@ export default function App() {
     <BrowserRouter>
       <TurmaProvider>
         <SystemModalProvider>
-        <MenuProvider>
-        <Routes>
-          <Route path="/login" element={<Login />} />
+          <MenuProvider>
+            <Routes>
+              <Route path="/login" element={<Login />} />
 
-          {/* Rotas Oficiais GIANTS Flow */}
-          <Route path="/home" element={<RotaProtegida><LayoutComSidebar><Home /></LayoutComSidebar></RotaProtegida>} />
-          <Route path="/companies" element={<RotaProtegida><LayoutComSidebar><Companies /></LayoutComSidebar></RotaProtegida>} />
-          <Route path="/war-room" element={<RotaProtegida><LayoutComSidebar><WarRoom /></LayoutComSidebar></RotaProtegida>} />
-          <Route path="/companies/:id" element={<RotaProtegida><LayoutComSidebar><CompanyDetail /></LayoutComSidebar></RotaProtegida>} />
-          <Route path="/interviews" element={<RotaSemFinanceiro><LayoutComSidebar><Interviews /></LayoutComSidebar></RotaSemFinanceiro>} />
-          <Route path="/interviews/:id" element={<RotaSemFinanceiro><LayoutComSidebar><InterviewDetail /></LayoutComSidebar></RotaSemFinanceiro>} />
-            <Route path="/interviews/:id/pdf" element={<RotaSemFinanceiro><FichaPdf /></RotaSemFinanceiro>} />
-          <Route path="/interviews/:id/edit" element={<RotaSemFinanceiro><LayoutComSidebar><InterviewEdit /></LayoutComSidebar></RotaSemFinanceiro>} />
-          <Route path="/approvals" element={<RotaProtegida><LayoutComSidebar><Approvals /></LayoutComSidebar></RotaProtegida>} />
-          <Route path="/proposals/:id/contract" element={<RotaProtegida><ProposalContractPdf /></RotaProtegida>} />
-          <Route path="/cashback" element={<RotaFinanceiroOuAdmin><LayoutComSidebar><CashbackCompanies /></LayoutComSidebar></RotaFinanceiroOuAdmin>} />
-          <Route path="/lunch" element={<RotaSemFinanceiro><LayoutComSidebar><Lunch /></LayoutComSidebar></RotaSemFinanceiro>} />
-          <Route path="/reports" element={<Navigate to="/home" replace />} />
-          <Route path="/admin/users" element={<RotaAdmin><LayoutComSidebar><AdminUsers /></LayoutComSidebar></RotaAdmin>} />
-          <Route path="/admin/companies" element={<RotaAdmin><LayoutComSidebar><AdminCompanies /></LayoutComSidebar></RotaAdmin>} />
-          <Route path="/admin/cohorts" element={<RotaAdmin><LayoutComSidebar><AdminCohorts /></LayoutComSidebar></RotaAdmin>} />
-          <Route path="/admin/rules" element={<RotaAdmin><LayoutComSidebar><AdminRules /></LayoutComSidebar></RotaAdmin>} />
-          <Route path="/admin/audit" element={<RotaAdmin><LayoutComSidebar><AuditLogs /></LayoutComSidebar></RotaAdmin>} />
+              {/* Rotas Oficiais GIANTS Flow */}
+              <Route path="/home" element={<RotaProtegida><LayoutComSidebar><Home /></LayoutComSidebar></RotaProtegida>} />
+              <Route path="/companies" element={<RotaProtegida><LayoutComSidebar><Companies /></LayoutComSidebar></RotaProtegida>} />
+              <Route path="/war-room" element={<RotaProtegida><LayoutComSidebar><WarRoom /></LayoutComSidebar></RotaProtegida>} />
+              <Route path="/companies/:id" element={<RotaProtegida><LayoutComSidebar><CompanyDetail /></LayoutComSidebar></RotaProtegida>} />
+              <Route path="/interviews" element={<RotaSemFinanceiro><LayoutComSidebar><Interviews /></LayoutComSidebar></RotaSemFinanceiro>} />
+              <Route path="/interviews/:id" element={<RotaSemFinanceiro><LayoutComSidebar><InterviewDetail /></LayoutComSidebar></RotaSemFinanceiro>} />
+              <Route path="/interviews/:id/pdf" element={<RotaSemFinanceiro><FichaPdf /></RotaSemFinanceiro>} />
+              <Route path="/interviews/:id/edit" element={<RotaSemFinanceiro><LayoutComSidebar><InterviewEdit /></LayoutComSidebar></RotaSemFinanceiro>} />
+              <Route path="/approvals" element={<RotaProtegida><LayoutComSidebar><Approvals /></LayoutComSidebar></RotaProtegida>} />
+              <Route path="/proposals/:id/contract" element={<RotaProtegida><ProposalContractPdf /></RotaProtegida>} />
+              <Route path="/cashback" element={<RotaFinanceiroOuAdmin><LayoutComSidebar><CashbackCompanies /></LayoutComSidebar></RotaFinanceiroOuAdmin>} />
+              <Route path="/lunch" element={<RotaSemFinanceiro><LayoutComSidebar><Lunch /></LayoutComSidebar></RotaSemFinanceiro>} />
+              <Route path="/reports" element={<Navigate to="/home" replace />} />
+              <Route path="/admin/users" element={<RotaAdmin><LayoutComSidebar><AdminUsers /></LayoutComSidebar></RotaAdmin>} />
+              <Route path="/admin/companies" element={<RotaAdmin><LayoutComSidebar><AdminCompanies /></LayoutComSidebar></RotaAdmin>} />
+              <Route path="/admin/cohorts" element={<RotaAdmin><LayoutComSidebar><AdminCohorts /></LayoutComSidebar></RotaAdmin>} />
+              <Route path="/admin/rules" element={<RotaAdmin><LayoutComSidebar><AdminRules /></LayoutComSidebar></RotaAdmin>} />
+              <Route path="/admin/audit" element={<RotaAdmin><LayoutComSidebar><AuditLogs /></LayoutComSidebar></RotaAdmin>} />
 
-          {/* Redirecionamentos de Compatibilidade */}
-          <Route path="/" element={<Navigate to="/home" replace />} />
-          <Route path="/fichas" element={<Navigate to="/companies" replace />} />
-          <Route path="/entrevistas" element={<Navigate to="/interviews" replace />} />
-          <Route path="/propostas" element={<Navigate to="/approvals" replace />} />
-          <Route path="/mesas" element={<Navigate to="/lunch" replace />} />
+              {/* Redirecionamentos de Compatibilidade */}
+              <Route path="/" element={<Navigate to="/home" replace />} />
+              <Route path="/fichas" element={<Navigate to="/companies" replace />} />
+              <Route path="/entrevistas" element={<Navigate to="/interviews" replace />} />
+              <Route path="/propostas" element={<Navigate to="/approvals" replace />} />
+              <Route path="/mesas" element={<Navigate to="/lunch" replace />} />
 
-          <Route path="*" element={<Navigate to="/home" replace />} />
-        </Routes>
-                      </MenuProvider>
+              <Route path="*" element={<Navigate to="/home" replace />} />
+            </Routes>
+          </MenuProvider>
         </SystemModalProvider>
       </TurmaProvider>
     </BrowserRouter>

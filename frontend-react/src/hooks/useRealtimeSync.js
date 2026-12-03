@@ -1,35 +1,46 @@
-﻿import { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
-import { invalidarCacheApi } from '../services/api';
+import { invalidateCache } from '../lib/queryCache';
 
-const TABELAS_CRITICAS = ['fichas', 'propostas', 'mesas', 'auditoria_eventos'];
-
-export function useRealtimeSync(turmaId, onSync) {
+export function useRealtimeSync(turmaId, onSync, tabelas = ['fichas', 'propostas', 'mesas', 'turmas', 'usuarios']) {
   const callbackRef = useRef(onSync);
   callbackRef.current = onSync;
 
   useEffect(() => {
-    const channelId = `giants-flow-rt-${turmaId || 'global'}-${Math.random().toString(36).slice(2, 8)}`;
-    const channel = supabase.channel(channelId);
+    if (!supabase) return;
 
-    for (const table of TABELAS_CRITICAS) {
-      channel.on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table },
-        () => {
-          invalidarCacheApi();
-          if (typeof callbackRef.current === 'function') {
-            callbackRef.current(table);
-          }
-          window.dispatchEvent(new CustomEvent('giants:realtime-update', { detail: { table, turmaId } }));
+    let timer = null;
+    const channelName = `gf-realtime-${turmaId || 'global'}`;
+    const channel = supabase.channel(channelName);
+
+    for (const tabela of tabelas) {
+      const config = { event: '*', schema: 'public', table: tabela };
+      if (turmaId && ['fichas', 'propostas', 'mesas'].includes(tabela)) {
+        config.filter = `turma_id=eq.${turmaId}`;
+      }
+
+      channel.on('postgres_changes', config, (payload) => {
+        invalidateCache(tabela);
+        if (['fichas', 'propostas', 'mesas'].includes(tabela)) {
+          invalidateCache('turmas');
+          invalidateCache('warroom');
         }
-      );
+
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          window.dispatchEvent(new CustomEvent('giants:realtime-sync', { detail: { tabela, payload } }));
+          if (typeof callbackRef.current === 'function') {
+            callbackRef.current(payload);
+          }
+        }, 250);
+      });
     }
 
     channel.subscribe();
 
     return () => {
+      clearTimeout(timer);
       supabase.removeChannel(channel);
     };
-  }, [turmaId]);
+  }, [turmaId, tabelas.join(',')]);
 }

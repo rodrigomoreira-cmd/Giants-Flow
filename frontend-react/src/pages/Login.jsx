@@ -1,135 +1,182 @@
-﻿import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { supabase } from '../services/supabaseClient';
+import { supabase } from '../lib/supabase';
+
+const DOMINIO_PERMITIDO = '@grupoacelerador.com.br';
+
+async function sincronizarPerfilGoogle(session) {
+  const email = String(session?.user?.email || '').trim().toLowerCase();
+  if (!email.endsWith(DOMINIO_PERMITIDO)) {
+    await supabase.auth.signOut();
+    throw new Error('Acesso restrito exclusivamente a colaboradores @grupoacelerador.com.br.');
+  }
+
+  const { data: perfil, error: perfilErr } = await supabase
+    .from('usuarios')
+    .select('id, nome, email, papel, ativo')
+    .ilike('email', email)
+    .maybeSingle();
+
+  if (perfilErr || !perfil || perfil.ativo === false) {
+    await supabase.auth.signOut();
+    throw new Error('Seu e-mail corporativo ainda não está habilitado ou está inativo no GIANTS Flow.');
+  }
+
+  const papelFinal = String(perfil.papel || 'USER').toUpperCase();
+  const sessao = {
+    token: session.access_token,
+    expiresAt: session.expires_at ? session.expires_at * 1000 : null,
+    nome: perfil.nome || session.user.user_metadata?.full_name || email,
+    email: perfil.email,
+    avatar: session.user.user_metadata?.avatar_url || null,
+    papel: papelFinal,
+    usuario: {
+      id: perfil.id,
+      nome: perfil.nome,
+      email: perfil.email,
+      papel: papelFinal,
+      ativo: true
+    }
+  };
+
+  localStorage.setItem('sessao_operador', JSON.stringify(sessao));
+  window.dispatchEvent(new Event('sessao_atualizada'));
+  return sessao;
+}
 
 export default function Login() {
-  const [credenciais, setCredenciais] = useState({ email: '', password: '' });
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState('');
   const navigate = useNavigate();
 
-  const lidarComMudanca = (e) => {
-    setCredenciais({ ...credenciais, [e.target.name]: e.target.value });
-  };
+  useEffect(() => {
+    let ativo = true;
 
-  const fazerLogin = async (e) => {
-    e.preventDefault();
+    const verificarRetornoOAuth = async () => {
+      const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      const queryParams = new URLSearchParams(window.location.search);
+      const oauthError = queryParams.get('error_description') || hashParams.get('error_description');
+      if (oauthError && ativo) {
+        setErro(decodeURIComponent(oauthError.replace(/\+/g, ' ')));
+        return;
+      }
+
+      const { data } = await supabase.auth.getSession();
+      if (data?.session && ativo) {
+        setCarregando(true);
+        try {
+          await sincronizarPerfilGoogle(data.session);
+          if (ativo) navigate('/home', { replace: true });
+        } catch (err) {
+          if (ativo) setErro(err.message);
+        } finally {
+          if (ativo) setCarregando(false);
+        }
+      }
+    };
+
+    verificarRetornoOAuth();
+
+    const { data: listener } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session && ativo) {
+        setCarregando(true);
+        setErro('');
+        try {
+          await sincronizarPerfilGoogle(session);
+          if (ativo) navigate('/home', { replace: true });
+        } catch (err) {
+          if (ativo) setErro(err.message);
+        } finally {
+          if (ativo) setCarregando(false);
+        }
+      }
+    });
+
+    return () => {
+      ativo = false;
+      listener?.subscription?.unsubscribe();
+    };
+  }, [navigate]);
+
+  const entrarComGoogle = async () => {
     setCarregando(true);
     setErro('');
 
     try {
-      const emailNorm = credenciais.email.trim().toLowerCase();
-      const { data: authData, error: authErr } = await supabase.auth.signInWithPassword({
-        email: emailNorm,
-        password: credenciais.password
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/login`,
+          queryParams: {
+            hd: 'grupoacelerador.com.br',
+            prompt: 'select_account'
+          }
+        }
       });
 
-      if (authErr || !authData?.session) {
-        throw new Error(authErr?.message || 'E-mail ou senha inválidos.');
-      }
-
-      const { data: perfil, error: perfilErr } = await supabase
-        .from('usuarios')
-        .select('id, nome, email, papel, ativo')
-        .ilike('email', emailNorm)
-        .maybeSingle();
-
-      if (perfilErr || !perfil || perfil.ativo === false) {
-        await supabase.auth.signOut();
-        throw new Error('Usuário inativo ou sem perfil vinculado no sistema.');
-      }
-
-      const papelFinal = (perfil.papel || 'USER').toUpperCase();
-      const sessao = {
-        token: authData.session.access_token,
-        expiresAt: authData.session.expires_at ? authData.session.expires_at * 1000 : null,
-        nome: perfil.nome,
-        email: perfil.email,
-        papel: papelFinal,
-        usuario: {
-          id: perfil.id,
-          nome: perfil.nome,
-          email: perfil.email,
-          papel: papelFinal,
-          ativo: perfil.ativo !== false
-        }
-      };
-
-      localStorage.setItem('sessao_operador', JSON.stringify(sessao));
-      window.dispatchEvent(new Event('sessao_atualizada'));
-      navigate('/');
+      if (error) throw error;
     } catch (err) {
-      setErro(err.message || 'Credenciais inválidas. Verifique e tente novamente.');
-    } finally {
+      setErro(err.message || 'Falha ao iniciar autenticação com o Google.');
       setCarregando(false);
     }
   };
 
   return (
-    <div style={{ display: 'flex', height: '100vh', width: '100vw', alignItems: 'center', justifyContent: 'center', background: '#f8fafc' }}>
-      <div style={{ background: '#fff', padding: '3rem 2rem', borderRadius: '16px', boxShadow: '0 10px 25px rgba(0,0,0,0.05)', width: '100%', maxWidth: '400px', textAlign: 'center' }}>
-        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1rem' }}>
-          <div style={{ width: '56px', height: '56px', background: 'linear-gradient(135deg, #ff5722 0%, #ff7043 100%)', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', boxShadow: '0 4px 10px rgba(255, 87, 34, 0.3)' }}>
-            <span className="material-symbols-outlined" style={{ fontSize: '2rem' }}>filter_alt</span>
+    <div style={{ display: 'flex', height: '100vh', width: '100vw', alignItems: 'center', justifyContent: 'center', background: '#f8fafc', padding: '1rem', boxSizing: 'border-box' }}>
+      <div style={{ background: '#fff', padding: '3rem 2.25rem', borderRadius: '20px', boxShadow: '0 14px 35px rgba(15, 23, 42, 0.08)', width: '100%', maxWidth: '420px', textAlign: 'center', border: '1px solid #e2e8f0' }}>
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.25rem' }}>
+          <div style={{ width: '60px', height: '60px', background: 'linear-gradient(135deg, #ff5722 0%, #ff7043 100%)', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', boxShadow: '0 6px 16px rgba(255, 87, 34, 0.32)' }}>
+            <span className="material-symbols-outlined" style={{ fontSize: '2.1rem' }}>filter_alt</span>
           </div>
         </div>
 
-        <h1 style={{ fontSize: '1.5rem', color: '#0f172a', marginBottom: '0.5rem', fontWeight: '800' }}>GIANTS Flow</h1>
-        <p style={{ color: '#64748b', fontSize: '0.9rem', marginBottom: '2rem' }}>Acesso ao painel administrativo</p>
+        <h1 style={{ fontSize: '1.6rem', color: '#0f172a', marginBottom: '0.4rem', fontWeight: '800', letterSpacing: '-0.02em' }}>GIANTS Flow</h1>
+        <p style={{ color: '#64748b', fontSize: '0.92rem', marginBottom: '2rem', lineHeight: 1.5 }}>
+          Acesso exclusivo para colaboradores<br />
+          <strong style={{ color: '#334155' }}>@grupoacelerador.com.br</strong>
+        </p>
 
         {erro && (
-          <div style={{ background: '#fee2e2', color: '#b91c1c', padding: '0.65rem', borderRadius: '8px', fontSize: '0.85rem', marginBottom: '1rem' }}>
+          <div style={{ background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca', padding: '0.75rem 0.9rem', borderRadius: '10px', fontSize: '0.84rem', marginBottom: '1.25rem', textAlign: 'left', lineHeight: 1.4 }}>
             {erro}
           </div>
         )}
 
-        <form onSubmit={fazerLogin} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', textAlign: 'left' }}>
-          <div>
-            <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.85rem', fontWeight: '600', color: '#334155' }}>E-mail Corporativo</label>
-            <input
-              type="email"
-              name="email"
-              placeholder="seu.nome@grupoacelerador.com.br"
-              value={credenciais.email}
-              onChange={lidarComMudanca}
-              required
-              autoComplete="username"
-              style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1', boxSizing: 'border-box', outline: 'none' }}
-            />
-          </div>
+        <button
+          type="button"
+          onClick={entrarComGoogle}
+          disabled={carregando}
+          style={{
+            width: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '0.75rem',
+            background: '#0f172a',
+            color: '#fff',
+            border: 'none',
+            padding: '0.95rem 1.25rem',
+            borderRadius: '12px',
+            fontSize: '0.95rem',
+            fontWeight: '700',
+            cursor: carregando ? 'not-allowed' : 'pointer',
+            opacity: carregando ? 0.75 : 1,
+            boxShadow: '0 4px 12px rgba(15, 23, 42, 0.18)',
+            transition: 'transform 0.15s ease, opacity 0.15s ease'
+          }}
+        >
+          <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+            <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+          </svg>
+          {carregando ? 'Conectando ao Google...' : 'Entrar com Google Corporativo'}
+        </button>
 
-          <div>
-            <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.85rem', fontWeight: '600', color: '#334155' }}>Senha de Acesso</label>
-            <input
-              type="password"
-              name="password"
-              placeholder="••••••••"
-              value={credenciais.password}
-              onChange={lidarComMudanca}
-              required
-              autoComplete="current-password"
-              style={{ width: '100%', padding: '0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1', boxSizing: 'border-box', outline: 'none' }}
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={carregando}
-            style={{
-              background: '#ff5722',
-              color: '#fff',
-              border: 'none',
-              padding: '0.85rem',
-              borderRadius: '8px',
-              fontWeight: '700',
-              cursor: carregando ? 'not-allowed' : 'pointer',
-              marginTop: '0.5rem',
-              opacity: carregando ? 0.7 : 1
-            }}
-          >
-            {carregando ? 'Autenticando...' : 'Acessar Painel'}
-          </button>
-        </form>
+        <p style={{ marginTop: '1.5rem', fontSize: '0.78rem', color: '#94a3b8' }}>
+          Autenticação protegida via Google Workspace • Grupo Acelerador
+        </p>
       </div>
     </div>
   );

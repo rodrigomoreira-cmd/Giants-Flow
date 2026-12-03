@@ -1,4 +1,5 @@
-﻿import { supabase } from '../lib/supabase';
+import { cachedFetch, invalidateCache } from '../lib/queryCache';
+import { supabase } from '../lib/supabase';
 import {
   gerarChaveEmpresa,
   sanitizarNomeEmpresa
@@ -111,32 +112,16 @@ async function buscarTodasFichasPorTurma(turmaId) {
   return todas;
 }
 
-async function listarTurmasComContagem() {
-  const [{ data: turmas, error: errT }, { data: fichasMini, error: errF }] = await Promise.all([
-    supabase
-      .from('turmas')
-      .select('id, codigo, nome, ativa, status_evento, data_inicio, data_fim, qtd_mesas, meta_caixa, meta_competencia')
-      .order('ativa', { ascending: false })
-      .order('data_inicio', { ascending: false, nullsFirst: false })
-      .order('id', { ascending: false }),
-    supabase.from('vw_fichas_operacao').select('turma_id')
-  ]);
-
-  if (errT) throw new Error(errT.message);
-  if (errF) throw new Error(errF.message);
-
-  const contagem = new Map();
-  for (const f of fichasMini || []) {
-    if (f.turma_id != null) {
-      contagem.set(f.turma_id, (contagem.get(f.turma_id) || 0) + 1);
-    }
-  }
-
-  return (turmas || []).map((t) => ({
-    ...t,
-    total_fichas: contagem.get(t.id) || 0,
-    qtd_fichas: contagem.get(t.id) || 0
-  }));
+async function listarTurmasComContagem(forceRefresh = false) {
+  return cachedFetch(
+    'turmas:resumo',
+    async () => {
+      const { data, error } = await supabase.rpc('get_turmas_resumo');
+      if (error) throw new Error(error.message);
+      return data || [];
+    },
+    { ttlMs: 120000, forceRefresh }
+  );
 }
 
 async function listarPropostasFinanceiro(turmaId) {
@@ -253,7 +238,7 @@ async function listarPropostasFinanceiro(turmaId) {
 async function montarResumoWarRoom(turmaId) {
   const tId = Number(turmaId || 1491);
   const [{ data: turma }, fichas, { data: propostas }, { data: produtos }, { data: auditoria }] = await Promise.all([
-    supabase.from('turmas').select('id, nome, data_inicio, meta_caixa, meta_competencia').eq('id', tId).maybeSingle(),
+    supabase.from('turmas').select('id, nome, data_inicio, meta_caixa, meta_competencia').or('data_inicio.gte.2026-12-01T00:00:00-03:00,and(data_inicio.is.null,ativa.eq.true)').eq('id', tId).maybeSingle(),
     buscarTodasFichasPorTurma(tId),
     supabase.from('propostas').select('*').eq('turma_id', tId).order('id', { ascending: false }),
     supabase.from('produtos').select('id, nome, categoria'),
@@ -919,6 +904,7 @@ export async function request(endpoint, options = {}) {
   const body = options.body ? (typeof options.body === 'string' ? JSON.parse(options.body) : options.body) : {};
 
   if (method !== 'GET') {
+    invalidateCache('fichas'); invalidateCache('turmas'); invalidateCache('propostas'); invalidateCache('mesas');
     invalidarCacheApi();
   }
 
@@ -961,3 +947,5 @@ export const api = {
 };
 
 export default api;
+
+

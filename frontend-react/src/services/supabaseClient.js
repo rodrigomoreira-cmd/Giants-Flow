@@ -1,1 +1,1 @@
-﻿export { supabase, default } from '../lib/supabase';
+export { supabase } from '../lib/supabase';
