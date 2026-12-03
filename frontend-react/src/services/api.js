@@ -1,6 +1,12 @@
-﻿import { supabase } from './supabaseClient';
+﻿import { supabase } from '../lib/supabase';
+import {
+  gerarChaveEmpresa,
+  sanitizarNomeEmpresa
+} from '../domain/empresa-engine';
+import { calcularResumoProposta } from '../domain/proposta-engine';
+import { consolidarWarRoom } from '../domain/warroom-engine';
 
-const DEFAULT_STALE_MS = 15 * 1000;
+const DEFAULT_STALE_MS = 20 * 1000;
 const responseCache = new Map();
 const inFlightGets = new Map();
 
@@ -56,31 +62,10 @@ function parseEndpoint(endpoint) {
   return { path, params };
 }
 
-function sanitizarEmpresa(nome) {
-  const s = String(nome || '').trim();
-  return s || 'Empresa SGA';
-}
-
-function limparDoc(doc) {
-  return String(doc || '').replace(/\D/g, '');
-}
-
-function gerarChaveEmpresa(r) {
-  const isGiants = Boolean(r.membro_giants) || String(r.origem || '').trim().toUpperCase() === 'GIANTS';
-  if (isGiants) return `giants:id:${r.id}`;
-  const cnpj = limparDoc(r.cnpj || r.cpf_cnpj);
-  if (cnpj.length === 14) return `cnpj:${cnpj}`;
-  const emp = String(r.empresa || '').trim().toLowerCase();
-  if (emp && !['empresa sga', 'sem empresa', 'empresa não informada', 'empresa nao informada'].includes(emp)) {
-    return `emp:${emp}`;
-  }
-  return `id:${r.id}`;
-}
-
 async function buscarMesmaEmpresaNaTurma(fichaBase) {
   if (!fichaBase?.turma_id) return [fichaBase.id];
   const { data } = await supabase
-    .from('fichas')
+    .from('vw_fichas_operacao')
     .select('id, empresa, cnpj, cpf_cnpj, membro_giants, origem')
     .eq('turma_id', fichaBase.turma_id);
 
@@ -92,6 +77,7 @@ async function buscarMesmaEmpresaNaTurma(fichaBase) {
   return ids.length > 0 ? ids : [fichaBase.id];
 }
 
+// Consulta projetada na view leve vw_fichas_operacao (Egress mínimo: sem Base64)
 async function buscarTodasFichasPorTurma(turmaId) {
   const pageSize = 1000;
   let from = 0;
@@ -99,7 +85,7 @@ async function buscarTodasFichasPorTurma(turmaId) {
 
   while (true) {
     let query = supabase
-      .from('fichas')
+      .from('vw_fichas_operacao')
       .select('*')
       .order('id', { ascending: true })
       .range(from, from + pageSize - 1);
@@ -112,7 +98,12 @@ async function buscarTodasFichasPorTurma(turmaId) {
     if (error) throw new Error(error.message);
     if (!data || data.length === 0) break;
 
-    todas = todas.concat(data);
+    const normalizadas = data.map((row) => ({
+      ...row,
+      dados_proposta: row.dados_proposta_leve ?? null
+    }));
+
+    todas = todas.concat(normalizadas);
     if (data.length < pageSize || !turmaId) break;
     from += pageSize;
   }
@@ -124,11 +115,11 @@ async function listarTurmasComContagem() {
   const [{ data: turmas, error: errT }, { data: fichasMini, error: errF }] = await Promise.all([
     supabase
       .from('turmas')
-      .select('*')
+      .select('id, codigo, nome, ativa, status_evento, data_inicio, data_fim, qtd_mesas, meta_caixa, meta_competencia')
       .order('ativa', { ascending: false })
       .order('data_inicio', { ascending: false, nullsFirst: false })
       .order('id', { ascending: false }),
-    supabase.from('fichas').select('turma_id')
+    supabase.from('vw_fichas_operacao').select('turma_id')
   ]);
 
   if (errT) throw new Error(errT.message);
@@ -150,7 +141,7 @@ async function listarTurmasComContagem() {
 
 async function listarPropostasFinanceiro(turmaId) {
   let qFichas = supabase
-    .from('fichas')
+    .from('vw_fichas_operacao')
     .select('*')
     .not('etapa_funil', 'in', '("decisao_futura","nao_fechou")')
     .order('updated_at', { ascending: false, nullsFirst: false });
@@ -175,21 +166,13 @@ async function listarPropostasFinanceiro(turmaId) {
       propPorFicha.set(p.aplicacao_id, p);
     }
   }
-
-  const analisePorProp = new Map();
-  for (const a of analises || []) {
-    if (a.proposta_id) analisePorProp.set(a.proposta_id, a);
-  }
-
-  const prodPorId = new Map();
-  for (const pr of produtos || []) {
-    prodPorId.set(pr.id, pr);
-  }
+  const analisePorProp = new Map((analises || []).filter((a) => a.proposta_id).map((a) => [a.proposta_id, a]));
+  const prodPorId = new Map((produtos || []).map((pr) => [pr.id, pr]));
 
   const elegiveis = (fichas || []).filter((f) => {
     const p = propPorFicha.get(f.id);
     return (
-      f.dados_proposta !== null ||
+      f.dados_proposta_leve !== null ||
       Boolean(p) ||
       ['aguardando_aprovacao', 'fechamento', 'concluido'].includes(String(f.etapa_funil || '').toLowerCase())
     );
@@ -198,22 +181,16 @@ async function listarPropostasFinanceiro(turmaId) {
   const enriquecidas = elegiveis.map((f) => {
     const p = propPorFicha.get(f.id) || null;
     const af = p ? analisePorProp.get(p.id) || null : null;
-    const dpRaw = f.dados_proposta && typeof f.dados_proposta === 'object' ? { ...f.dados_proposta } : null;
+    const dpRaw = f.dados_proposta_leve && typeof f.dados_proposta_leve === 'object' ? { ...f.dados_proposta_leve } : null;
 
-    const temComprovanteGeral = Boolean(dpRaw?.comprovanteEntrada);
-    const comprovanteNome = dpRaw?.comprovanteEntrada?.nome || null;
-
-    if (dpRaw) {
-      delete dpRaw.comprovanteEntrada;
-      if (Array.isArray(dpRaw.pagamentosEntrada)) {
-        dpRaw.pagamentosEntrada = dpRaw.pagamentosEntrada.map((elem) => {
-          if (elem && typeof elem === 'object' && elem.comprovante) {
-            const { comprovante, ...resto } = elem;
-            return { ...resto, temComprovante: true, comprovanteNome: comprovante.nome || 'comprovante' };
-          }
-          return elem;
-        });
-      }
+    if (dpRaw && Array.isArray(dpRaw.pagamentosEntrada)) {
+      dpRaw.pagamentosEntrada = dpRaw.pagamentosEntrada.map((elem) => {
+        if (elem && typeof elem === 'object' && elem.comprovante) {
+          const { comprovante, ...resto } = elem;
+          return { ...resto, temComprovante: true, comprovanteNome: comprovante.nome || 'comprovante' };
+        }
+        return elem;
+      });
     }
 
     const prodObj = prodPorId.get(Number(p?.produto_id || dpRaw?.produtoId));
@@ -222,8 +199,6 @@ async function listarPropostasFinanceiro(turmaId) {
     return {
       ...f,
       dados_proposta: dpRaw,
-      tem_comprovante: temComprovanteGeral,
-      comprovante_nome: comprovanteNome,
       proposta_real_id: p?.id || null,
       proposta_valor_total: p?.valor_total ?? null,
       proposta_valor_entrada: p?.valor_entrada ?? null,
@@ -277,8 +252,8 @@ async function listarPropostasFinanceiro(turmaId) {
 
 async function montarResumoWarRoom(turmaId) {
   const tId = Number(turmaId || 1491);
-  const [{ data: turma }, fichasRows, { data: propostas }, { data: produtos }, { data: logsAuditoria }] = await Promise.all([
-    supabase.from('turmas').select('*').eq('id', tId).maybeSingle(),
+  const [{ data: turma }, fichas, { data: propostas }, { data: produtos }, { data: auditoria }] = await Promise.all([
+    supabase.from('turmas').select('id, nome, data_inicio, meta_caixa, meta_competencia').eq('id', tId).maybeSingle(),
     buscarTodasFichasPorTurma(tId),
     supabase.from('propostas').select('*').eq('turma_id', tId).order('id', { ascending: false }),
     supabase.from('produtos').select('id, nome, categoria'),
@@ -291,241 +266,14 @@ async function montarResumoWarRoom(turmaId) {
       .limit(40)
   ]);
 
-  let nomeTurmaEvento = turma?.nome || 'Casais Empreendedores';
-  let dataTurmaFormatada = new Date().toLocaleDateString('pt-BR').replace(/\//g, '.');
-  if (turma?.data_inicio) {
-    const dt = new Date(turma.data_inicio);
-    if (!isNaN(dt.getTime())) dataTurmaFormatada = dt.toLocaleDateString('pt-BR').replace(/\//g, '.');
-  }
-
-  const propPorFicha = new Map();
-  for (const p of propostas || []) {
-    if (p.aplicacao_id && !propPorFicha.has(p.aplicacao_id)) propPorFicha.set(p.aplicacao_id, p);
-  }
-  const prodPorId = new Map((produtos || []).map((pr) => [pr.id, pr]));
-
-  const isGiants = (r) => Boolean(r.membro_giants) || String(r.origem || '').trim().toUpperCase() === 'GIANTS';
-  const todasEmpresasSet = new Set();
-  const gruposNaoGiantsMap = new Map();
-  const giantsRows = [];
-  const giantsEmpresasSet = new Set();
-
-  let totalAlmocoArrecadado = 0;
-  let qtdAlmocoPago = 0;
-  let qtdCortesias = 0;
-
-  for (const r of fichasRows) {
-    totalAlmocoArrecadado += Number(r.valor_almoco || 0);
-    if (r.almoco_pago || Number(r.valor_almoco || 0) > 0) qtdAlmocoPago += 1;
-    if (r.cortesia_almoco) qtdCortesias += 1;
-
-    const chave = gerarChaveEmpresa(r);
-    todasEmpresasSet.add(chave);
-
-    if (isGiants(r)) {
-      giantsRows.push(r);
-      giantsEmpresasSet.add(chave);
-    } else {
-      if (!gruposNaoGiantsMap.has(chave)) gruposNaoGiantsMap.set(chave, []);
-      gruposNaoGiantsMap.get(chave).push(r);
-    }
-  }
-
-  const linhasProduto = {
-    GIANTS: { linha: 'GIANTS', contratos: 0, empresas: 0, pessoas: 0, empresasComSocio: 0, bruto: 0, descontos: 0, cashback: 0, permuta: 0, liquido: 0, entradas: 0 },
-    PAC: { linha: 'PAC', contratos: 0, empresas: 0, pessoas: 0, empresasComSocio: 0, bruto: 0, descontos: 0, cashback: 0, permuta: 0, liquido: 0, entradas: 0 },
-    AE: { linha: 'AE', contratos: 0, empresas: 0, pessoas: 0, empresasComSocio: 0, bruto: 0, descontos: 0, cashback: 0, permuta: 0, liquido: 0, entradas: 0 }
-  };
-
-  const formasEntradaMap = new Map();
-  const statusFinanceiro = { aprovadas: 0, pendentes: 0, recusadas: 0 };
-  const funil = {
-    totalEmpresasNaoGiants: gruposNaoGiantsMap.size,
-    fichasPreenchidas: 0,
-    emMesaAgora: 0,
-    encerradasTotal: 0,
-    fechamentos: 0,
-    naoFechouOuFuturo: 0
-  };
-  const ultimosFechamentos = [];
-
-  for (const membros of gruposNaoGiantsMap.values()) {
-    if (membros.some((m) => m.almoco_pago || m.cortesia_almoco || Number(m.valor_almoco || 0) > 0)) {
-      funil.fichasPreenchidas += 1;
-    }
-    if (membros.some((m) => m.mesa_alocada !== null && m.mesa_alocada !== undefined)) {
-      funil.emMesaAgora += 1;
-    }
-
-    const principal =
-      membros.find((m) => m.dados_proposta || propPorFicha.has(m.id)) ||
-      membros.find((m) => m.ficha_fechada) ||
-      membros[0];
-
-    const encerrada = membros.some(
-      (m) =>
-        Boolean(m.ficha_fechada) ||
-        ['aguardando_aprovacao', 'fechamento', 'concluido', 'reprovado'].includes(String(m.etapa_funil || '').toLowerCase())
-    );
-    if (encerrada) funil.encerradasTotal += 1;
-
-    const p = propPorFicha.get(principal.id);
-    const prod = prodPorId.get(p?.produto_id);
-    const dp = principal.dados_proposta && typeof principal.dados_proposta === 'object' ? principal.dados_proposta : null;
-    const gerouVenda = Boolean(dp || p || Number(principal.valor_negociado || 0) > 0);
-
-    if (gerouVenda) {
-      funil.fechamentos += 1;
-      const catRaw = String(dp?.categoriaProduto || prod?.categoria || dp?.produtoNome || prod?.nome || 'GIANTS').toUpperCase();
-      const cat = catRaw.includes('PAC') ? 'PAC' : catRaw.includes('AE') || catRaw.includes('ACELERADOR') ? 'AE' : 'GIANTS';
-
-      let qtdPessoasContrato = 1;
-      if (Array.isArray(dp?.sociosDetalhes) && dp.sociosDetalhes.length > 0) {
-        qtdPessoasContrato = Math.max(1, dp.sociosDetalhes.filter((s) => s.entraNoContrato !== false).length);
-      } else {
-        qtdPessoasContrato = Math.max(1, Number(dp?.socios || 1));
-      }
-
-      const valorNegociado = Number(p?.valor_total || dp?.valorTotal || principal.valor_negociado || 0);
-      const desconto = Number(dp?.desconto ?? p?.desconto_aplicado ?? principal.desconto_concedido ?? 0);
-      const valorTabela = Number(dp?.valorTabela || valorNegociado + desconto);
-      const cashback = cat === 'PAC' ? 0 : Number(dp?.cashback ?? p?.cashback ?? principal.cashback ?? 0);
-      const permuta = Number(dp?.permuta || 0);
-      const valorLiquido = Math.max(0, valorNegociado - cashback - permuta);
-      const entrada1 = Number(dp?.valorEntrada ?? p?.valor_entrada ?? 0);
-      const entrada2 = Number(dp?.entradaComplementar || 0);
-      const formaEnt = String(dp?.formaEntrada || p?.metodo_pagamento || 'Pix').trim();
-
-      linhasProduto[cat].contratos += 1;
-      linhasProduto[cat].empresas += 1;
-      linhasProduto[cat].pessoas += qtdPessoasContrato;
-      if (qtdPessoasContrato > 1) linhasProduto[cat].empresasComSocio += 1;
-      linhasProduto[cat].bruto += valorTabela;
-      linhasProduto[cat].descontos += desconto;
-      linhasProduto[cat].cashback += cashback;
-      linhasProduto[cat].permuta += permuta;
-      linhasProduto[cat].liquido += valorLiquido;
-      linhasProduto[cat].entradas += entrada1;
-
-      formasEntradaMap.set(formaEnt, (formasEntradaMap.get(formaEnt) || 0) + entrada1);
-
-      const stAprov = String(principal.status_aprovacao || 'pendente').toLowerCase();
-      if (['aprovada', 'aprovado', 'aprovada_com_ressalva'].includes(stAprov)) statusFinanceiro.aprovadas += 1;
-      else if (['recusada', 'recusado', 'negado'].includes(stAprov)) statusFinanceiro.recusadas += 1;
-      else statusFinanceiro.pendentes += 1;
-
-      ultimosFechamentos.push({
-        id: principal.id,
-        empresa: principal.empresa,
-        cnpj: principal.cnpj || principal.cpf_cnpj || '',
-        titular: principal.nome_participante,
-        linha: cat,
-        produto: dp?.produtoNome || prod?.nome || cat,
-        pessoasNoContrato: qtdPessoasContrato,
-        valorLiquido,
-        entrada1,
-        entrada2,
-        formaEntrada: formaEnt,
-        parcelas: Number(dp?.quantidadeParcelas || p?.quantidade_parcelas || 1),
-        statusAprovacao: stAprov,
-        updatedAt: principal.updated_at
-      });
-    } else if (encerrada) {
-      funil.naoFechouOuFuturo += 1;
-    }
-  }
-
-  ultimosFechamentos.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));
-
-  const totais = Object.values(linhasProduto).reduce(
-    (acc, item) => ({
-      contratos: acc.contratos + item.contratos,
-      pessoas: acc.pessoas + item.pessoas,
-      empresasComSocio: acc.empresasComSocio + item.empresasComSocio,
-      bruto: acc.bruto + item.bruto,
-      descontos: acc.descontos + item.descontos,
-      cashback: acc.cashback + item.cashback,
-      permuta: acc.permuta + item.permuta,
-      liquido: acc.liquido + item.liquido,
-      entradas: acc.entradas + item.entradas
-    }),
-    { contratos: 0, pessoas: 0, empresasComSocio: 0, bruto: 0, descontos: 0, cashback: 0, permuta: 0, liquido: 0, entradas: 0 }
-  );
-
-  const caixaTotal = totais.entradas + totalAlmocoArrecadado;
-  const competenciaTotal = totais.liquido;
-  const baseConversao = funil.fichasPreenchidas > 0 ? funil.fichasPreenchidas : funil.totalEmpresasNaoGiants;
-  const taxaConversao = baseConversao > 0 ? Number(((funil.fechamentos / baseConversao) * 100).toFixed(2)) : 0;
-
-  return {
+  return consolidarWarRoom({
     turmaId: tId,
-    atualizadoEm: new Date().toISOString(),
-    baseTurma: {
-      totalAlunos: fichasRows.length,
-      totalEmpresasCnpj: todasEmpresasSet.size,
-      fichasPreenchidas: funil.fichasPreenchidas,
-      empresasElegiveisSemGiants: funil.totalEmpresasNaoGiants
-    },
-    giants: {
-      membrosPresentesTurma: giantsRows.length,
-      empresasPresentesTurma: giantsEmpresasSet.size,
-      totalEmpresasCompraram: linhasProduto.GIANTS.empresas,
-      totalPessoasFecharam: linhasProduto.GIANTS.pessoas,
-      empresasComSocio: linhasProduto.GIANTS.empresasComSocio,
-      competencia: linhasProduto.GIANTS.liquido,
-      caixaEntradas: linhasProduto.GIANTS.entradas
-    },
-    pac: {
-      totalEmpresasCompraram: linhasProduto.PAC.empresas,
-      totalPessoasFecharam: linhasProduto.PAC.pessoas,
-      empresasComSocio: linhasProduto.PAC.empresasComSocio,
-      competencia: linhasProduto.PAC.liquido,
-      caixaEntradas: linhasProduto.PAC.entradas
-    },
-    kpis: {
-      faturamentoBruto: totais.bruto,
-      faturamentoLiquido: competenciaTotal,
-      competencia: competenciaTotal,
-      caixa: caixaTotal,
-      caixaImediatoEvento: caixaTotal,
-      totalDescontos: totais.descontos,
-      totalCashback: totais.cashback,
-      totalPermuta: totais.permuta,
-      entradasImediatas: totais.entradas,
-      almocoArrecadado: totalAlmocoArrecadado,
-      qtdAlmocoPago,
-      qtdCortesias,
-      contratosFechados: totais.contratos,
-      pessoasFechadasTotal: totais.pessoas,
-      taxaConversao
-    },
-    panoramaExecutivo: {
-      tituloEvento: nomeTurmaEvento,
-      dataEvento: dataTurmaFormatada,
-      totalAlunos: fichasRows.length,
-      totalEmpresasCnpj: todasEmpresasSet.size,
-      fichasPreenchidas: funil.fichasPreenchidas,
-      giantsMembrosPresentes: giantsRows.length,
-      giantsEmpresasPresentes: giantsEmpresasSet.size,
-      giantsEmpresas: linhasProduto.GIANTS.empresas,
-      giantsPessoas: linhasProduto.GIANTS.pessoas,
-      giantsEmpresasComSocio: linhasProduto.GIANTS.empresasComSocio,
-      giantsCompetencia: linhasProduto.GIANTS.liquido,
-      pacEmpresas: linhasProduto.PAC.empresas,
-      pacPessoas: linhasProduto.PAC.pessoas,
-      pacEmpresasComSocio: linhasProduto.PAC.empresasComSocio,
-      pacCompetencia: linhasProduto.PAC.liquido,
-      caixa: caixaTotal,
-      competencia: competenciaTotal,
-      txConversaoFichas: taxaConversao
-    },
-    porLinha: Object.values(linhasProduto),
-    formasEntrada: Array.from(formasEntradaMap.entries()).map(([forma, valor]) => ({ forma, valor })),
-    statusFinanceiro,
-    funil,
-    ultimosFechamentos: ultimosFechamentos.slice(0, 15),
-    auditoria: logsAuditoria || []
-  };
+    turma,
+    fichas,
+    propostas: propostas || [],
+    produtos: produtos || [],
+    auditoria: auditoria || []
+  });
 }
 
 async function rotearSupabase(method, endpoint, body) {
@@ -543,18 +291,21 @@ async function rotearSupabase(method, endpoint, body) {
     return listarTurmasComContagem();
   }
   if (method === 'POST' && path === '/turmas') {
-    const payload = {
-      nome: body.nome,
-      codigo: body.codigo || null,
-      ativa: body.ativa !== false,
-      status_evento: body.status_evento || (body.ativa !== false ? 'ATIVO' : 'ENCERRADO'),
-      data_inicio: body.data_inicio || null,
-      data_fim: body.data_fim || null,
-      qtd_mesas: Number(body.qtd_mesas || 15),
-      meta_caixa: Number(body.meta_caixa || 0),
-      meta_competencia: Number(body.meta_competencia || 0)
-    };
-    const { data, error } = await supabase.from('turmas').insert(payload).select().single();
+    const { data, error } = await supabase
+      .from('turmas')
+      .insert({
+        nome: body.nome,
+        codigo: body.codigo || null,
+        ativa: body.ativa !== false,
+        status_evento: body.status_evento || (body.ativa !== false ? 'ATIVO' : 'ENCERRADO'),
+        data_inicio: body.data_inicio || null,
+        data_fim: body.data_fim || null,
+        qtd_mesas: Number(body.qtd_mesas || 15),
+        meta_caixa: Number(body.meta_caixa || 0),
+        meta_competencia: Number(body.meta_competencia || 0)
+      })
+      .select()
+      .single();
     if (error) throw new Error(error.message);
     return data;
   }
@@ -597,7 +348,7 @@ async function rotearSupabase(method, endpoint, body) {
   }
   if (method === 'DELETE' && /^\/turmas\/\d+$/.test(path)) {
     const id = Number(path.split('/')[2]);
-    const { count } = await supabase.from('fichas').select('id', { count: 'exact', head: true }).eq('turma_id', id);
+    const { count } = await supabase.from('vw_fichas_operacao').select('id', { count: 'exact', head: true }).eq('turma_id', id);
     if ((count || 0) > 0) {
       throw new Error(`Não é possível excluir: existem ${count} fichas vinculadas a esta turma.`);
     }
@@ -700,7 +451,7 @@ async function rotearSupabase(method, endpoint, body) {
       .from('fichas')
       .insert({
         ...body,
-        empresa: sanitizarEmpresa(body.empresa),
+        empresa: sanitizarNomeEmpresa(body.empresa),
         etapa_funil: body.etapa_funil || 'novo',
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString()
@@ -714,13 +465,15 @@ async function rotearSupabase(method, endpoint, body) {
     const id = Number(path.split('/')[2]);
     const payload = { ...body, updated_at: new Date().toISOString() };
     delete payload.id;
+    delete payload.dados_proposta_leve;
+    delete payload.tem_comprovante;
     const { data, error } = await supabase.from('fichas').update(payload).eq('id', id).select().single();
     if (error) throw new Error(error.message);
     return data;
   }
   if (method === 'PATCH' && /^\/clientes\/\d+\/almoco$/.test(path)) {
     const id = Number(path.split('/')[2]);
-    const { data: base, error: errB } = await supabase.from('fichas').select('*').eq('id', id).single();
+    const { data: base, error: errB } = await supabase.from('vw_fichas_operacao').select('*').eq('id', id).single();
     if (errB) throw new Error(errB.message);
 
     const idsGrupo = await buscarMesmaEmpresaNaTurma(base);
@@ -829,7 +582,7 @@ async function rotearSupabase(method, endpoint, body) {
     const fichaId = Number(body.fichaId || body.aplicacaoId || body.id);
     const mesaNum = Number(body.mesaId || body.mesa_numero || body.mesa);
     const assento = body.assento ? Number(body.assento) : null;
-    const { data: base } = await supabase.from('fichas').select('*').eq('id', fichaId).single();
+    const { data: base } = await supabase.from('vw_fichas_operacao').select('*').eq('id', fichaId).single();
     const idsGrupo = await buscarMesmaEmpresaNaTurma(base);
 
     const { data, error } = await supabase
@@ -848,7 +601,7 @@ async function rotearSupabase(method, endpoint, body) {
   }
   if (method === 'POST' && path === '/entrevistas/resultado') {
     const fichaId = Number(body.fichaId || body.aplicacaoId || body.id);
-    const { data: base } = await supabase.from('fichas').select('*').eq('id', fichaId).single();
+    const { data: base } = await supabase.from('vw_fichas_operacao').select('*').eq('id', fichaId).single();
     const idsGrupo = await buscarMesmaEmpresaNaTurma(base);
     const etapa = body.etapa_funil || (body.resultado === 'nao_fechou' ? 'nao_fechou' : 'decisao_futura');
 
@@ -870,7 +623,7 @@ async function rotearSupabase(method, endpoint, body) {
   }
   if (method === 'POST' && (path === '/entrevistas/reabrir' || /^\/entrevistas\/\d+\/reabrir$/.test(path))) {
     const fichaId = Number(path.split('/')[2] || body.fichaId || body.id);
-    const { data: base } = await supabase.from('fichas').select('*').eq('id', fichaId).single();
+    const { data: base } = await supabase.from('vw_fichas_operacao').select('*').eq('id', fichaId).single();
     const idsGrupo = await buscarMesmaEmpresaNaTurma(base);
 
     const { data, error } = await supabase
@@ -934,15 +687,10 @@ async function rotearSupabase(method, endpoint, body) {
   }
   if (method === 'POST' && path === '/propostas') {
     const aplicacaoId = Number(body.aplicacaoId || body.aplicacao_id || body.fichaId);
-    const { data: base, error: errB } = await supabase.from('fichas').select('*').eq('id', aplicacaoId).single();
+    const { data: base, error: errB } = await supabase.from('vw_fichas_operacao').select('*').eq('id', aplicacaoId).single();
     if (errB) throw new Error(errB.message);
 
-    const valorTotal = Number(body.valorTotal ?? body.valor_total ?? body.valor ?? 0);
-    const valorEntrada = Number(body.valorEntrada ?? body.valor_entrada ?? 0);
-    const cashback = Number(body.cashback ?? 0);
-    const desconto = Number(body.desconto ?? 0);
-    const parcelas = Number(body.quantidadeParcelas ?? body.quantidade_parcelas ?? 1);
-    const valorParcela = Number(body.valorParcela ?? body.valor_parcela ?? 0);
+    const calc = calcularResumoProposta(body);
     const turmaId = Number(body.turmaId || body.turma_id || base.turma_id || 1491);
 
     const { data: propSalva, error: errP } = await supabase
@@ -951,14 +699,14 @@ async function rotearSupabase(method, endpoint, body) {
         aplicacao_id: aplicacaoId,
         turma_id: turmaId,
         produto_id: body.produtoId ? Number(body.produtoId) : null,
-        valor_total: valorTotal,
-        valor: valorTotal,
-        valor_original: Number(body.valorTabela ?? valorTotal + desconto),
-        valor_entrada: valorEntrada,
-        cashback,
-        desconto_aplicado: desconto,
-        quantidade_parcelas: parcelas,
-        valor_parcela: valorParcela,
+        valor_total: calc.valorNegociado,
+        valor: calc.valorNegociado,
+        valor_original: calc.valorTabela || calc.valorNegociado + calc.desconto,
+        valor_entrada: calc.entrada1,
+        cashback: calc.cashbackEfetivo,
+        desconto_aplicado: calc.desconto,
+        quantidade_parcelas: calc.parcelas,
+        valor_parcela: calc.valorParcela,
         metodo_pagamento: body.formaEntrada || body.forma_entrada || 'Pix',
         forma_pagamento: body.formaRestante || body.forma_restante || 'Pix',
         condicoes_especiais: body.observacoes || null,
@@ -969,37 +717,33 @@ async function rotearSupabase(method, endpoint, body) {
 
     if (errP) throw new Error(errP.message);
 
-    const motivosAlcada = Array.isArray(body.motivosAlcada) ? [...body.motivosAlcada] : [];
-    if (body.observacoes) motivosAlcada.push(`Condição especial: ${body.observacoes}`);
-    const exigeAlcada = motivosAlcada.length > 0;
-    const statusAlcada = exigeAlcada ? 'PENDENTE' : 'NAO_EXIGIDA';
-
+    const statusAlcada = calc.exigeAlcadaComercial ? 'PENDENTE' : 'NAO_EXIGIDA';
     const dadosProposta = {
       ...body,
       propostaId: propSalva.id,
-      valorTotal,
-      valorEntrada,
-      cashback,
-      desconto,
-      quantidadeParcelas: parcelas,
-      valorParcela,
-      exigeAlcadaComercial: exigeAlcada,
-      motivosAlcada
+      valorTotal: calc.valorNegociado,
+      valorEntrada: calc.entrada1,
+      cashback: calc.cashbackEfetivo,
+      desconto: calc.desconto,
+      quantidadeParcelas: calc.parcelas,
+      valorParcela: calc.valorParcela,
+      exigeAlcadaComercial: calc.exigeAlcadaComercial,
+      motivosAlcada: calc.motivosAlcada
     };
 
     const op = getOperadorAtual();
     const { data: fichaAtualizada, error: errF } = await supabase
       .from('fichas')
       .update({
-        empresa: sanitizarEmpresa(body.razaoSocial || body.empresa || base.empresa),
+        empresa: sanitizarNomeEmpresa(body.razaoSocial || body.empresa || base.empresa),
         cnpj: body.cnpj || base.cnpj,
-        valor_negociado: valorTotal,
-        desconto_concedido: desconto,
-        cashback,
+        valor_negociado: calc.valorNegociado,
+        desconto_concedido: calc.desconto,
+        cashback: calc.cashbackEfetivo,
         etapa_funil: 'aguardando_aprovacao',
         status_aprovacao: 'pendente',
         aprovacao_comercial_status: statusAlcada,
-        motivos_alcada_json: motivosAlcada,
+        motivos_alcada_json: calc.motivosAlcada,
         ficha_fechada: true,
         fechada_em: new Date().toISOString(),
         fechada_por: op.id,
@@ -1020,7 +764,7 @@ async function rotearSupabase(method, endpoint, body) {
       empresa: fichaAtualizada.empresa,
       cnpj: fichaAtualizada.cnpj,
       acao: 'EMISSAO_PROPOSTA',
-      detalhes: `Produto: ${body.produtoNome || 'Plano'} | Negociado: R$ ${valorTotal.toFixed(2)}`
+      detalhes: `Produto: ${body.produtoNome || 'Plano'} | Negociado: R$ ${calc.valorNegociado.toFixed(2)}`
     });
 
     return { ...propSalva, ficha: fichaAtualizada, ficha_fechada: true, mesa_liberada: true };
@@ -1031,7 +775,7 @@ async function rotearSupabase(method, endpoint, body) {
     const aprovou = ['aprovado', 'aprovada', 'aprovar'].includes(decNorm);
     const op = getOperadorAtual();
 
-    const { data: base } = await supabase.from('fichas').select('*').eq('id', targetId).single();
+    const { data: base } = await supabase.from('vw_fichas_operacao').select('*').eq('id', targetId).single();
     const idsGrupo = await buscarMesmaEmpresaNaTurma(base);
 
     const { data, error } = await supabase
@@ -1058,7 +802,7 @@ async function rotearSupabase(method, endpoint, body) {
     const novoStatus = decNorm.includes('ressalva') ? 'aprovada_com_ressalva' : decNorm.includes('recus') || decNorm.includes('neg') ? 'recusada' : 'aprovada';
     const novaEtapa = novoStatus === 'recusada' ? 'negociacao' : 'fechamento';
 
-    const { data: base } = await supabase.from('fichas').select('*').eq('id', targetId).single();
+    const { data: base } = await supabase.from('vw_fichas_operacao').select('*').eq('id', targetId).single();
     const idsGrupo = await buscarMesmaEmpresaNaTurma(base);
 
     const { data, error } = await supabase
@@ -1082,7 +826,7 @@ async function rotearSupabase(method, endpoint, body) {
   }
   if (method === 'POST' && path === '/financeiro/devolver') {
     const targetId = Number(body.fichaId || body.proposta_id);
-    const { data: base } = await supabase.from('fichas').select('*').eq('id', targetId).single();
+    const { data: base } = await supabase.from('vw_fichas_operacao').select('*').eq('id', targetId).single();
     const idsGrupo = await buscarMesmaEmpresaNaTurma(base);
 
     const { data, error } = await supabase
@@ -1101,7 +845,7 @@ async function rotearSupabase(method, endpoint, body) {
   }
   if (method === 'PATCH' && /^\/propostas\/\d+\/vender$/.test(path)) {
     const id = Number(path.split('/')[2]);
-    const { data: base } = await supabase.from('fichas').select('*').eq('id', id).single();
+    const { data: base } = await supabase.from('vw_fichas_operacao').select('*').eq('id', id).single();
     const idsGrupo = await buscarMesmaEmpresaNaTurma(base);
     const { data, error } = await supabase
       .from('fichas')
