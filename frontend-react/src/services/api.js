@@ -486,7 +486,6 @@ async function rotearSupabase(method, endpoint, body) {
           atendimento_sem_almoco: semAlmoco,
           valor_almoco: pago ? 1000 : 0,
           cv_cartao: pago ? (body.cv_cartao || null) : null,
-          almoco_validado_em: (pago || cortesia || semAlmoco) ? agora : null,
           etapa_funil: (pago || cortesia || semAlmoco) && base.etapa_funil === 'novo' ? 'almoco' : base.etapa_funil,
           updated_at: agora
         };
