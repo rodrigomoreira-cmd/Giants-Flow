@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 
 const DOMINIO_PERMITIDO = '@grupoacelerador.com.br';
+const AUTH_CHANNEL = 'giants_oauth_channel';
 
 async function sincronizarPerfilGoogle(session) {
   const email = String(session?.user?.email || '').trim().toLowerCase();
@@ -44,6 +45,22 @@ async function sincronizarPerfilGoogle(session) {
   return sessao;
 }
 
+function notificarJanelaPrincipal(payload) {
+  try {
+    const bc = new BroadcastChannel(AUTH_CHANNEL);
+    bc.postMessage(payload);
+    bc.close();
+  } catch {
+    // Fallback via storage event
+  }
+  try {
+    localStorage.setItem(AUTH_CHANNEL, JSON.stringify({ ...payload, ts: Date.now() }));
+    localStorage.removeItem(AUTH_CHANNEL);
+  } catch {
+    // Ignora
+  }
+}
+
 export function AuthCallbackPopup() {
   useEffect(() => {
     const finalizarPopup = async () => {
@@ -53,23 +70,18 @@ export function AuthCallbackPopup() {
 
       if (oauthError) {
         const msg = decodeURIComponent(oauthError.replace(/\+/g, ' '));
-        if (window.opener) {
-          window.opener.postMessage({ type: 'GIANTS_OAUTH_ERROR', error: msg }, window.location.origin);
-          window.close();
-        }
+        notificarJanelaPrincipal({ type: 'GIANTS_OAUTH_ERROR', error: msg });
+        window.close();
         return;
       }
 
       const { data } = await supabase.auth.getSession();
-      if (data?.session && window.opener) {
-        window.opener.postMessage(
-          {
-            type: 'GIANTS_OAUTH_SUCCESS',
-            access_token: data.session.access_token,
-            refresh_token: data.session.refresh_token
-          },
-          window.location.origin
-        );
+      if (data?.session) {
+        notificarJanelaPrincipal({
+          type: 'GIANTS_OAUTH_SUCCESS',
+          access_token: data.session.access_token,
+          refresh_token: data.session.refresh_token
+        });
         window.close();
       }
     };
@@ -77,15 +89,12 @@ export function AuthCallbackPopup() {
     finalizarPopup();
 
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
-      if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session && window.opener) {
-        window.opener.postMessage(
-          {
-            type: 'GIANTS_OAUTH_SUCCESS',
-            access_token: session.access_token,
-            refresh_token: session.refresh_token
-          },
-          window.location.origin
-        );
+      if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session) {
+        notificarJanelaPrincipal({
+          type: 'GIANTS_OAUTH_SUCCESS',
+          access_token: session.access_token,
+          refresh_token: session.refresh_token
+        });
         window.close();
       }
     });
@@ -122,20 +131,16 @@ export default function Login() {
       }
     };
 
-    supabase.auth.getSession().then(({ data }) => {
-      if (data?.session) processarSessao(data.session);
-    });
-
-    const onPopupMessage = async (event) => {
-      if (event.origin !== window.location.origin) return;
-      if (event.data?.type === 'GIANTS_OAUTH_ERROR') {
-        setErro(event.data.error || 'Falha na autenticação com o Google.');
+    const lidarComRetornoAuth = async (msg) => {
+      if (!msg || !ativo) return;
+      if (msg.type === 'GIANTS_OAUTH_ERROR') {
+        setErro(msg.error || 'Falha na autenticação com o Google.');
         setCarregando(false);
-      } else if (event.data?.type === 'GIANTS_OAUTH_SUCCESS') {
+      } else if (msg.type === 'GIANTS_OAUTH_SUCCESS') {
         setCarregando(true);
         const { data, error } = await supabase.auth.setSession({
-          access_token: event.data.access_token,
-          refresh_token: event.data.refresh_token
+          access_token: msg.access_token,
+          refresh_token: msg.refresh_token
         });
         if (error) {
           setErro(error.message);
@@ -146,10 +151,49 @@ export default function Login() {
       }
     };
 
-    window.addEventListener('message', onPopupMessage);
+    supabase.auth.getSession().then(({ data }) => {
+      if (data?.session) processarSessao(data.session);
+    });
+
+    let bc = null;
+    try {
+      bc = new BroadcastChannel(AUTH_CHANNEL);
+      bc.onmessage = (e) => lidarComRetornoAuth(e.data);
+    } catch {
+      // Navegador sem BroadcastChannel usa storage event
+    }
+
+    const onStorage = (e) => {
+      if (e.key === AUTH_CHANNEL && e.newValue) {
+        try {
+          lidarComRetornoAuth(JSON.parse(e.newValue));
+        } catch {
+          // Ignora JSON inválido
+        }
+      }
+    };
+
+    // Caso o usuário feche o modal manualmente e volte o foco para a janela principal
+    const onWindowFocus = () => {
+      setTimeout(async () => {
+        if (!ativo) return;
+        const { data } = await supabase.auth.getSession();
+        if (data?.session) {
+          await processarSessao(data.session);
+        } else {
+          setCarregando(false);
+        }
+      }, 400);
+    };
+
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('focus', onWindowFocus);
+
     return () => {
       ativo = false;
-      window.removeEventListener('message', onPopupMessage);
+      bc?.close();
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('focus', onWindowFocus);
     };
   }, [navigate]);
 
@@ -183,18 +227,10 @@ export default function Login() {
         `width=${largura},height=${altura},left=${left},top=${top},menubar=no,toolbar=no,location=yes,status=no`
       );
 
-      if (!popup || popup.closed) {
+      if (!popup) {
         setErro('O navegador bloqueou a janela modal de login. Permita popups para este site e tente novamente.');
         setCarregando(false);
-        return;
       }
-
-      const monitorFechamento = setInterval(() => {
-        if (popup.closed) {
-          clearInterval(monitorFechamento);
-          setCarregando(false);
-        }
-      }, 500);
     } catch (err) {
       setErro(err.message || 'Falha ao iniciar autenticação com o Google.');
       setCarregando(false);
