@@ -461,27 +461,64 @@ async function rotearSupabase(method, endpoint, body) {
     const { data: base, error: errB } = await supabase.from('vw_fichas_operacao').select('*').eq('id', id).single();
     if (errB) throw new Error(errB.message);
 
-    const idsGrupo = await buscarMesmaEmpresaNaTurma(base);
-    const patchAlmoco = {
-      almoco_pago: body.almoco_pago !== undefined ? Boolean(body.almoco_pago) : base.almoco_pago,
-      cortesia_almoco: body.cortesia_almoco !== undefined ? Boolean(body.cortesia_almoco) : base.cortesia_almoco,
-      atendimento_sem_almoco: body.atendimento_sem_almoco !== undefined ? Boolean(body.atendimento_sem_almoco) : base.atendimento_sem_almoco,
-      valor_almoco: body.valor_almoco !== undefined ? Number(body.valor_almoco) : base.valor_almoco,
-      cv_cartao: body.cv_cartao !== undefined ? body.cv_cartao : base.cv_cartao,
-      etapa_funil: base.etapa_funil === 'novo' ? 'almoco' : base.etapa_funil,
-      updated_at: new Date().toISOString()
-    };
+    const idsGrupo = Array.isArray(body.todos_empresa_ids) && body.todos_empresa_ids.length > 0
+      ? body.todos_empresa_ids.map(Number)
+      : await buscarMesmaEmpresaNaTurma(base);
 
-    const { data: atualizadas, error } = await supabase.from('fichas').update(patchAlmoco).in('id', idsGrupo).select();
-    if (error) throw new Error(error.message);
+    const tipo = String(body.tipo || '').toLowerCase();
+    const agora = new Date().toISOString();
+    const participantesSet = new Set(
+      Array.isArray(body.participantes_ids) ? body.participantes_ids.map(Number) : idsGrupo
+    );
 
+    const atualizadas = [];
+    for (const membroId of idsGrupo) {
+      const selecionado = participantesSet.has(Number(membroId));
+      let patchMembro;
+
+      if (tipo) {
+        const pago = tipo === 'pago' && selecionado;
+        const cortesia = tipo === 'cortesia' && selecionado;
+        const semAlmoco = tipo === 'sem_almoco' && selecionado;
+        patchMembro = {
+          almoco_pago: pago,
+          cortesia_almoco: cortesia,
+          atendimento_sem_almoco: semAlmoco,
+          valor_almoco: pago ? 1000 : 0,
+          cv_cartao: pago ? (body.cv_cartao || null) : null,
+          almoco_validado_em: (pago || cortesia || semAlmoco) ? agora : null,
+          etapa_funil: (pago || cortesia || semAlmoco) && base.etapa_funil === 'novo' ? 'almoco' : base.etapa_funil,
+          updated_at: agora
+        };
+      } else {
+        patchMembro = {
+          almoco_pago: body.almoco_pago !== undefined ? Boolean(body.almoco_pago) : base.almoco_pago,
+          cortesia_almoco: body.cortesia_almoco !== undefined ? Boolean(body.cortesia_almoco) : base.cortesia_almoco,
+          atendimento_sem_almoco: body.atendimento_sem_almoco !== undefined ? Boolean(body.atendimento_sem_almoco) : base.atendimento_sem_almoco,
+          valor_almoco: body.valor_almoco !== undefined ? Number(body.valor_almoco) : base.valor_almoco,
+          cv_cartao: body.cv_cartao !== undefined ? body.cv_cartao : base.cv_cartao,
+          updated_at: agora
+        };
+      }
+
+      const { data: rowUpd, error: errUpd } = await supabase
+        .from('fichas')
+        .update(patchMembro)
+        .eq('id', membroId)
+        .select()
+        .single();
+      if (errUpd) throw new Error(errUpd.message);
+      if (rowUpd) atualizadas.push(rowUpd);
+    }
+
+    const exemplo = atualizadas.find((r) => r.almoco_pago || r.cortesia_almoco || r.atendimento_sem_almoco) || atualizadas[0] || {};
     await registrarAuditoriaSb({
-      turmaId: base.turma_id,
-      fichaId: id,
+      turma_id: base.turma_id,
+      ficha_id: id,
       empresa: base.empresa,
       cnpj: base.cnpj || base.cpf_cnpj,
       acao: 'CHECKIN_ALMOCO',
-      detalhes: `Almoço atualizado (${idsGrupo.length} participante(s)): pago=${patchAlmoco.almoco_pago}, cortesia=${patchAlmoco.cortesia_almoco}`
+      detalhes: `Almoço atualizado (${participantesSet.size}/${idsGrupo.length} sócio(s)): tipo=${tipo || 'direto'}, pago=${Boolean(exemplo.almoco_pago)}, cortesia=${Boolean(exemplo.cortesia_almoco)}`
     });
 
     return { sucesso: true, fichas: atualizadas, ficha: atualizadas.find((r) => r.id === id) || atualizadas[0] };
