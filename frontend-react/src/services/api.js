@@ -508,17 +508,35 @@ async function rotearSupabase(method, endpoint, body) {
         sociosAgrupados: interpretado.resumo.sociosAgrupados
       };
     } catch (err) {
+      const { data: prevHealth } = await supabase
+        .from('sync_health_status')
+        .select('falhas_consecutivas')
+        .eq('job_name', 'importador_base_turma')
+        .maybeSingle();
+
+      const falhas = Number(prevHealth?.falhas_consecutivas || 0) + 1;
+
       await supabase.from('sync_health_status').upsert({
         job_name: 'importador_base_turma',
         ultima_execucao: new Date().toISOString(),
         status: 'erro',
         verificadas: itens.length,
         atualizadas: 0,
+        falhas_consecutivas: falhas,
         ultimo_erro: err.message,
         updated_at: new Date().toISOString()
       });
       throw err;
     }
+  }
+
+  if (method === 'GET' && path === '/sync-health') {
+    const { data, error } = await supabase
+      .from('sync_health_status')
+      .select('*')
+      .order('updated_at', { ascending: false });
+    if (error) return [];
+    return data || [];
   }
 
   if (method === 'GET' && path === '/turmas') {

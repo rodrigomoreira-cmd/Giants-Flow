@@ -42,6 +42,7 @@ export default function AdminCohorts() {
   const [textoBaseImportacao, setTextoBaseImportacao] = useState('');
   const [importandoBase, setImportandoBase] = useState(false);
   const [resultadoImportacao, setResultadoImportacao] = useState(null);
+  const [saudeSync, setSaudeSync] = useState([]);
 
   // Modal de Criação / Edição
   const [modalAberto, setModalAberto] = useState(false);
@@ -62,7 +63,11 @@ export default function AdminCohorts() {
   const carregarTurmas = async () => {
     try {
       setCarregando(true);
-      const dados = await api.get('/turmas');
+      const [dados, health] = await Promise.all([
+        api.get('/turmas'),
+        api.get('/sync-health').catch(() => [])
+      ]);
+      setSaudeSync(Array.isArray(health) ? health : []);
       const lista = Array.isArray(dados) ? dados : [];
       setTurmas(lista);
     } catch (err) {
@@ -209,6 +214,82 @@ export default function AdminCohorts() {
     setTurmaImportacao(t);
     setTextoBaseImportacao('');
     setResultadoImportacao(null);
+  };
+
+  const baixarModeloCsv = () => {
+    const cabecalho = [
+      'Nome Completo',
+      'Nome Crachá',
+      'Empresa',
+      'CNPJ',
+      'CPF',
+      'WhatsApp',
+      'E-mail',
+      'Cargo',
+      'Faturamento',
+      'Colaboradores',
+      'Nicho',
+      'Cidade',
+      'Estado',
+      'GIANTS',
+      'Almoço Pago',
+      'Cashback',
+      'Investido PAC/AE',
+      'Inscrição'
+    ].join(';');
+
+    const exemplo1 = [
+      'João da Silva',
+      'João Silva',
+      'Silva & Associados Ltda',
+      '12.345.678/0001-90',
+      '123.456.789-00',
+      '(11) 99999-1111',
+      'joao@silva.com.br',
+      'Sócio Diretor',
+      'R$ 4.500.000,00',
+      '35',
+      'Serviços B2B',
+      'São Paulo',
+      'SP',
+      'Sim',
+      'Sim',
+      'R$ 5.000,00',
+      'R$ 15.000,00',
+      'INS-1001'
+    ].join(';');
+
+    const exemplo2 = [
+      'Maria Oliveira Silva',
+      'Maria Silva',
+      'Silva & Associados Ltda',
+      '12.345.678/0001-90',
+      '987.654.321-11',
+      '(11) 99999-2222',
+      'maria@silva.com.br',
+      'Sócia Financeira',
+      'R$ 4.500.000,00',
+      '35',
+      'Serviços B2B',
+      'São Paulo',
+      'SP',
+      'Não',
+      'Sim',
+      'R$ 0,00',
+      'R$ 0,00',
+      'INS-1002'
+    ].join(';');
+
+    const csvConteudo = '\uFEFF' + [cabecalho, exemplo1, exemplo2].join('\r\n');
+    const blob = new Blob([csvConteudo], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'modelo_importacao_giants_flow.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   const lerArquivoBase = async (e) => {
@@ -646,21 +727,40 @@ export default function AdminCohorts() {
               <label style={{ fontSize: '0.8rem', fontWeight: '700', color: '#334155' }}>
                 Colar linhas da planilha (com cabeçalho):
               </label>
-              <label
-                style={{
-                  background: '#f8fafc',
-                  border: '1px solid #cbd5e1',
-                  color: '#0f172a',
-                  padding: '0.38rem 0.75rem',
-                  borderRadius: '8px',
-                  fontSize: '0.78rem',
-                  fontWeight: '700',
-                  cursor: 'pointer'
-                }}
-              >
-                Selecionar Arquivo (.csv / .tsv)
-                <input type="file" accept=".csv,.tsv,.txt" onChange={lerArquivoBase} style={{ display: 'none' }} />
-              </label>
+              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={baixarModeloCsv}
+                  style={{
+                    background: '#eff6ff',
+                    border: '1px solid #bfdbfe',
+                    color: '#1d4ed8',
+                    padding: '0.38rem 0.75rem',
+                    borderRadius: '8px',
+                    fontSize: '0.78rem',
+                    fontWeight: '700',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Baixar Modelo CSV
+                </button>
+
+                <label
+                  style={{
+                    background: '#f8fafc',
+                    border: '1px solid #cbd5e1',
+                    color: '#0f172a',
+                    padding: '0.38rem 0.75rem',
+                    borderRadius: '8px',
+                    fontSize: '0.78rem',
+                    fontWeight: '700',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Selecionar Arquivo (.csv / .tsv)
+                  <input type="file" accept=".csv,.tsv,.txt" onChange={lerArquivoBase} style={{ display: 'none' }} />
+                </label>
+              </div>
             </div>
 
             <textarea
@@ -748,6 +848,27 @@ export default function AdminCohorts() {
                 Carga concluída: <strong>{resultadoImportacao.inseridos}</strong> novo(s) inserido(s) e <strong>{resultadoImportacao.atualizados}</strong> atualizado(s) na turma #{turmaImportacao.id}.
               </div>
             )}
+
+            {saudeSync.find((s) => s.job_name === 'importador_base_turma') && (() => {
+              const st = saudeSync.find((s) => s.job_name === 'importador_base_turma');
+              const isOk = st.status === 'ok';
+              const dtFmt = st.ultima_execucao ? new Date(st.ultima_execucao).toLocaleString('pt-BR') : '—';
+              return (
+                <div style={{ marginTop: '0.85rem', padding: '0.55rem 0.85rem', borderRadius: '8px', background: isOk ? '#f8fafc' : '#fef2f2', border: `1px solid ${isOk ? '#e2e8f0' : '#fecaca'}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.74rem', color: '#475569', flexWrap: 'wrap', gap: '0.5rem' }}>
+                  <span>
+                    Telemetria de Carga: <strong style={{ color: isOk ? '#15803d' : '#dc2626' }}>{String(st.status || '').toUpperCase()}</strong> • Última execução: <strong>{dtFmt}</strong>
+                  </span>
+                  <span>
+                    Verificadas: <strong>{st.verificadas}</strong> • Atualizadas: <strong>{st.atualizadas}</strong>
+                    {Number(st.falhas_consecutivas || 0) >= 2 && (
+                      <strong style={{ color: '#dc2626', marginLeft: '0.5rem' }}>
+                        (Alerta: {st.falhas_consecutivas} falhas consecutivas)
+                      </strong>
+                    )}
+                  </span>
+                </div>
+              );
+            })()}
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.1rem', borderTop: '1px solid #f1f5f9', paddingTop: '1rem' }}>
               <button
