@@ -469,8 +469,34 @@ async function rotearSupabase(method, endpoint, body) {
 
   // ================= CLIENTES / FICHAS =================
   if (method === 'GET' && path === '/clientes') {
-    const turmaId = params.get('turmaId') || params.get('turma_id');
-    return buscarTodasFichasPorTurma(turmaId);
+    const fichas = await buscarTodasFichasPorTurma(query.turmaId);
+    if (query.turmaId) {
+      const tId = Number(query.turmaId);
+      const baseTurma = tId * 1000;
+      const { data: mesasTurma } = await supabase
+        .from('mesas')
+        .select('numero')
+        .gte('numero', baseTurma)
+        .lt('numero', baseTurma + 1000);
+      const numsValidos = new Set((mesasTurma || []).map((m) => Number(m.numero) % 1000));
+      const idsOrfaos = [];
+      for (const f of fichas) {
+        if (f.mesa_alocada != null) {
+          const mVis = Number(f.mesa_alocada) >= 1000 ? Number(f.mesa_alocada) % 1000 : Number(f.mesa_alocada);
+          if (!numsValidos.has(mVis)) {
+            f.mesa_alocada = null;
+            f.assento_alocado = null;
+            idsOrfaos.push(f.id);
+          } else {
+            f.mesa_alocada = mVis;
+          }
+        }
+      }
+      if (idsOrfaos.length > 0) {
+        await supabase.from('fichas').update({ mesa_alocada: null, assento_alocado: null }).in('id', idsOrfaos);
+      }
+    }
+    return fichas;
   }
   if (method === 'POST' && path === '/clientes') {
     const { data, error } = await supabase
@@ -705,7 +731,18 @@ async function rotearSupabase(method, endpoint, body) {
   }
   if (method === 'POST' && path === '/entrevistas/agendar') {
     const fichaId = Number(body.fichaId || body.aplicacaoId || body.id);
-    const mesaNum = Number(body.mesaId || body.mesa_numero || body.mesa);
+    let mesaNum = Number(body.mesaNumero ?? body.mesa_numero ?? body.mesa ?? 0);
+    if (!mesaNum && body.mesaId) {
+      const { data: mesaRow } = await supabase
+        .from('mesas')
+        .select('id, numero')
+        .eq('id', Number(body.mesaId))
+        .maybeSingle();
+      const raw = Number(mesaRow?.numero || 0);
+      mesaNum = raw >= 1000 ? raw % 1000 : raw;
+    } else if (mesaNum >= 1000) {
+      mesaNum = mesaNum % 1000;
+    }
     const assento = body.assento ? Number(body.assento) : null;
     const { data: base } = await supabase.from('vw_fichas_operacao').select('*').eq('id', fichaId).single();
     const idsGrupo = await buscarMesmaEmpresaNaTurma(base);
