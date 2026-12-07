@@ -79,7 +79,21 @@ async function buscarMesmaEmpresaNaTurma(fichaBase) {
 }
 
 // Consulta projetada na view leve vw_fichas_operacao (Egress mínimo: sem Base64)
+const inFlightFichasTurma = new Map();
+
 async function buscarTodasFichasPorTurma(turmaId) {
+  const chave = String(turmaId || 'all');
+  if (inFlightFichasTurma.has(chave)) {
+    return inFlightFichasTurma.get(chave);
+  }
+  const promessa = _buscarTodasFichasPorTurmaInterno(turmaId).finally(() => {
+    inFlightFichasTurma.delete(chave);
+  });
+  inFlightFichasTurma.set(chave, promessa);
+  return promessa;
+}
+
+async function _buscarTodasFichasPorTurmaInterno(turmaId) {
   const pageSize = 1000;
   let from = 0;
   let todas = [];
@@ -394,7 +408,9 @@ async function rotearSupabase(method, endpoint, body) {
     const [{ data: usuarios }, turmas, { data: mesas }, fichas] = await Promise.all([
       supabase.from('usuarios').select('id, nome, email, papel, ativo').eq('ativo', true).order('nome'),
       listarTurmasComContagem(),
-      supabase.from('mesas').select('*').order('numero'),
+      (turmaId
+        ? supabase.from('mesas').select('*').gte('numero', Number(turmaId) * 1000).lt('numero', Number(turmaId) * 1000 + 1000).order('numero')
+        : supabase.from('mesas').select('*').lt('numero', 1000).order('numero')),
       turmaId ? buscarTodasFichasPorTurma(turmaId) : Promise.resolve([])
     ]);
 
@@ -1111,6 +1127,9 @@ export async function request(endpoint, options = {}) {
   const body = options.body ? (typeof options.body === 'string' ? JSON.parse(options.body) : options.body) : {};
 
   if (method !== 'GET') {
+    if (typeof window !== 'undefined') {
+      window.__gfLastLocalMutationTs = Date.now();
+    }
     invalidateCache('fichas'); invalidateCache('turmas'); invalidateCache('propostas'); invalidateCache('mesas');
     invalidarCacheApi();
   }

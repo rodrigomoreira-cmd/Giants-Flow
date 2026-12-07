@@ -571,11 +571,44 @@ export default function Lunch() {
   const executarAlocacaoMesa = async (mesaId, mesaAlvo, pendentes, listaParaSentar, mesaVizinhaSugerida) => {
     try {
       const idsParaSentar = listaParaSentar.map((s) => Number(s.id));
+      const numMesaDestino = Number(mesaAlvo?.numero || 0);
+
+      // Atualizacao otimista instantanea nos clientes e nos ocupantes da mesa
+      if (numMesaDestino > 0) {
+        const setIds = new Set(idsParaSentar);
+        setClientesBase((prev) =>
+          prev.map((c) =>
+            setIds.has(Number(c.id))
+              ? { ...c, mesa_alocada: numMesaDestino, etapa_funil: 'em_entrevista' }
+              : c
+          )
+        );
+        setMesas((prev) =>
+          prev.map((m) => {
+            if (Number(m.id) !== Number(mesaId)) return m;
+            const novosOcupantes = listaParaSentar.map((s) => ({
+              id: s.id,
+              aplicacaoId: s.id,
+              nome: s.nome,
+              nomeCracha: s.nomeCracha || (s.nome || 'Participante').split(' ')[0],
+              empresa: grupoSelecionadoAlocacao?.empresa || s.empresa || '',
+              tipoParticipante: s.isGiants ? 'giants' : 'cliente',
+              mesaId: m.id,
+              mesaNumero: numMesaDestino
+            }));
+            return {
+              ...m,
+              ocupantesLista: [...(m.ocupantesLista || []), ...novosOcupantes]
+            };
+          })
+        );
+      }
+
       await api.post('/entrevistas/agendar', {
         fichaId: idsParaSentar[0],
         fichaIds: idsParaSentar,
         mesaId: Number(mesaId),
-        mesaNumero: mesaAlvo ? Number(mesaAlvo.numero) : undefined
+        mesaNumero: numMesaDestino || undefined
       });
 
       const idsSentadosAgora = new Set(listaParaSentar.map((s) => String(s.id)));
@@ -937,7 +970,7 @@ export default function Lunch() {
             <span>
               Alocando Empresa: <u>{grupoSelecionadoAlocacao.empresa}</u> ({grupoSelecionadoAlocacao.pendentesMesa.length}{' '}
               {grupoSelecionadoAlocacao.pendentesMesa.length === 1 ? 'sócio' : 'sócios'}:{' '}
-              {grupoSelecionadoAlocacao.pendentesMesa.map((s) => s.nome.split(' ')[0]).join(', ')}) — Clique em um assento livre de qualquer mesa
+              {grupoSelecionadoAlocacao.pendentesMesa.map((s) => s.nome.split(' ')[0]).join(', ')}) — Clique na Mesa desejada ou em qualquer assento livre
             </span>
           </div>
           <button
@@ -1689,9 +1722,20 @@ export default function Lunch() {
                       {/* Mesa Redonda Central com Efeito Glow */}
                       <div
                         className={isMesaFocada ? 'mesa-glow-ativa' : ''}
+                        onClick={() => {
+                          if (grupoSelecionadoAlocacao && !modoEdicaoLayout) {
+                            alocarGrupoEmMesa(mesa.id);
+                          }
+                        }}
+                        title={
+                          grupoSelecionadoAlocacao && !modoEdicaoLayout
+                            ? `Clique para alocar ${grupoSelecionadoAlocacao.empresa} na Mesa ${mesa.numero}`
+                            : undefined
+                        }
                         style={{
                           width: '126px',
                           height: '126px',
+                          cursor: grupoSelecionadoAlocacao && !modoEdicaoLayout ? 'pointer' : 'default',
                           borderRadius: '50%',
                           background: empresasNaMesa.length > 0 ? '#fffaf5' : '#fff',
                           border: isMesaFocada ? '3px solid #ff5722' : empresasNaMesa.length > 0 ? '2px solid #fdba74' : '2px solid #e2e8f0',
@@ -1760,11 +1804,20 @@ export default function Lunch() {
                                   textoConfirmar: 'Excluir Mesa',
                                   corConfirmar: '#dc2626',
                                   onConfirmar: async () => {
+                                    const numRemovido = Number(mesa.numero);
+                                    setMesas((prev) => prev.filter((m) => Number(m.id) !== Number(mesa.id)));
+                                    setClientesBase((prev) =>
+                                      prev.map((c) =>
+                                        Number(c.mesa_alocada) === numRemovido
+                                          ? { ...c, mesa_alocada: null, assento_alocado: null }
+                                          : c
+                                      )
+                                    );
                                     try {
                                       await api.delete(`/mesas/${mesa.id}`);
-                                      carregarDados();
                                     } catch (e) {
                                       abrirModalAviso('erro', 'Não Foi Possível Excluir a Mesa', e.message);
+                                      carregarDados();
                                     }
                                   }
                                 });
@@ -1868,9 +1921,10 @@ export default function Lunch() {
                         return (
                           <div
                             key={assento.id}
-                            onClick={() => {
+                            onClick={(e) => {
+                              e.stopPropagation();
                               if (estaAlocacao) {
-                                alocarGrupoEmMesa(assento.mesaId);
+                                alocarGrupoEmMesa(mesa.id);
                               }
                             }}
                             title={

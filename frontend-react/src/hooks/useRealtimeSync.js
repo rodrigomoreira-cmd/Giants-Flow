@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { invalidateCache } from '../lib/queryCache';
 
-export function useRealtimeSync(turmaId, onSync, tabelas = ['fichas', 'propostas', 'mesas', 'turmas', 'usuarios']) {
+export function useRealtimeSync(turmaId, onSync, tabelas = ['fichas', 'propostas', 'mesas', 'turmas']) {
   const callbackRef = useRef(onSync);
   callbackRef.current = onSync;
 
@@ -15,11 +15,18 @@ export function useRealtimeSync(turmaId, onSync, tabelas = ['fichas', 'propostas
 
     for (const tabela of tabelas) {
       const config = { event: '*', schema: 'public', table: tabela };
-      if (turmaId && ['fichas', 'propostas', 'mesas'].includes(tabela)) {
+      // Apenas 'fichas' e 'propostas' possuem a coluna turma_id no banco
+      if (turmaId && ['fichas', 'propostas'].includes(tabela)) {
         config.filter = `turma_id=eq.${turmaId}`;
       }
 
       channel.on('postgres_changes', config, (payload) => {
+        // Ignora eco imediato de mutacao local feita nos ultimos 1200ms para evitar recarregamento duplo
+        const ultimaMutacaoLocal = Number(window.__gfLastLocalMutationTs || 0);
+        if (Date.now() - ultimaMutacaoLocal < 1200) {
+          return;
+        }
+
         invalidateCache(tabela);
         if (['fichas', 'propostas', 'mesas'].includes(tabela)) {
           invalidateCache('turmas');
@@ -32,7 +39,7 @@ export function useRealtimeSync(turmaId, onSync, tabelas = ['fichas', 'propostas
           if (typeof callbackRef.current === 'function') {
             callbackRef.current(payload);
           }
-        }, 250);
+        }, 600);
       });
     }
 
