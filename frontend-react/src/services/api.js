@@ -133,33 +133,22 @@ async function listarPropostasFinanceiro(turmaId) {
 
   if (turmaId) qFichas = qFichas.eq('turma_id', Number(turmaId));
 
-  let qProps = supabase.from('propostas').select('*').order('id', { ascending: false });
+  let qProps = supabase.from('propostas').select('id, aplicacao_id, produto_id, valor_total, valor_entrada, cashback, metodo_pagamento, forma_pagamento, quantidade_parcelas, valor_parcela, status, created_at, fechado_em, condicoes_especiais, desconto_aplicado, valor_original, valor, turma_id').order('id', { ascending: false });
   if (turmaId) qProps = qProps.eq('turma_id', Number(turmaId));
 
   const [{ data: fichas, error: errF }, { data: propostas }, { data: analises }, { data: produtos }] = await Promise.all([
     qFichas,
     qProps,
-    supabase.from('analises_financeiras').select('*'),
     supabase.from('produtos').select('id, nome, categoria')
   ]);
 
   if (errF) throw new Error(errF.message);
 
-  const fichaIdPorAplicacao = new Map();
-  for (const f of fichas || []) {
-    if (f.aplicacao_id) fichaIdPorAplicacao.set(Number(f.aplicacao_id), Number(f.id));
-    fichaIdPorAplicacao.set(Number(f.id), Number(f.id));
-  }
-
   const propPorFicha = new Map();
   for (const p of propostas || []) {
-    const appId = Number(p.aplicacao_id || 0);
-    if (appId && !propPorFicha.has(appId)) {
-      propPorFicha.set(appId, p);
-    }
-    const fIdMapeado = fichaIdPorAplicacao.get(appId);
-    if (fIdMapeado && !propPorFicha.has(fIdMapeado)) {
-      propPorFicha.set(fIdMapeado, p);
+    const fichaId = Number(p.aplicacao_id || 0);
+    if (fichaId && !propPorFicha.has(fichaId)) {
+      propPorFicha.set(fichaId, p);
     }
   }
   const analisePorProp = new Map((analises || []).filter((a) => a.proposta_id).map((a) => [a.proposta_id, a]));
@@ -251,7 +240,7 @@ async function montarResumoWarRoom(turmaId) {
   const [{ data: turma }, fichas, { data: propostas }, { data: produtos }, { data: auditoria }] = await Promise.all([
     supabase.from('turmas').select('id, nome, data_inicio, meta_caixa, meta_competencia').or('data_inicio.gte.2026-12-01T00:00:00-03:00,and(data_inicio.is.null,ativa.eq.true)').eq('id', tId).maybeSingle(),
     buscarTodasFichasPorTurma(tId),
-    supabase.from('propostas').select('*').eq('turma_id', tId).order('id', { ascending: false }),
+    supabase.from('propostas').select('id, aplicacao_id, produto_id, valor_total, valor_entrada, cashback, metodo_pagamento, forma_pagamento, quantidade_parcelas, valor_parcela, status, created_at, fechado_em, condicoes_especiais, desconto_aplicado, valor_original, valor, turma_id').eq('turma_id', tId).order('id', { ascending: false }),
     supabase.from('produtos').select('id, nome, categoria'),
     supabase
       .from('auditoria_eventos')
