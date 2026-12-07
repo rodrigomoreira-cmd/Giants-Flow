@@ -619,6 +619,85 @@ async function rotearSupabase(method, endpoint, body) {
     return data || [];
   }
 
+  if (method === 'GET' && path === '/eduzz/eventos') {
+    const { data, error } = await supabase.functions.invoke('listar-eventos-eduzz', {
+      body: {}
+    });
+    if (error) throw new Error(error.message || 'Falha ao chamar função listar-eventos-eduzz.');
+    if (data?.error) throw new Error(data.error);
+    return data;
+  }
+
+  if (method === 'POST' && path === '/eduzz/importar-eventos') {
+    const eventosSelecionados = Array.isArray(body?.eventos) ? body.eventos : [];
+    const sincronizarAlunos = Boolean(body?.sincronizarAlunos);
+    if (eventosSelecionados.length === 0) {
+      throw new Error('Selecione ao menos um evento da Eduzz para importar.');
+    }
+
+    const criadas = [];
+    for (const ev of eventosSelecionados) {
+      const eduzzId = String(ev.eduzz_evento_id || '').trim();
+      if (!eduzzId) continue;
+
+      const { data: existente } = await supabase
+        .from('turmas')
+        .select('id')
+        .eq('eduzz_evento_id', eduzzId)
+        .maybeSingle();
+
+      let turmaId = existente?.id || null;
+
+      if (turmaId) {
+        await supabase
+          .from('turmas')
+          .update({
+            nome: ev.nome,
+            data_inicio: ev.data_inicio || null,
+            data_fim: ev.data_fim || null,
+            tipo_evento: 'EXTERNO_EDUZZ',
+            origem_externa: 'EDUZZ_BLINKET'
+          })
+          .eq('id', turmaId);
+      } else {
+        const { data: nova, error: errIns } = await supabase
+          .from('turmas')
+          .insert({
+            codigo: `EDZ-${eduzzId}`,
+            nome: ev.nome,
+            data_inicio: ev.data_inicio || null,
+            data_fim: ev.data_fim || null,
+            status_evento: ev.ativa ? 'AO_VIVO' : 'ENCERRADA',
+            ativa: Boolean(ev.ativa),
+            tipo_evento: 'EXTERNO_EDUZZ',
+            origem_externa: 'EDUZZ_BLINKET',
+            eduzz_evento_id: eduzzId,
+            qtd_mesas: 40
+          })
+          .select('id')
+          .single();
+        if (errIns) throw new Error(errIns.message);
+        turmaId = nova.id;
+      }
+
+      let qtdAlunos = 0;
+      if (sincronizarAlunos && turmaId) {
+        const { data: syncRes } = await supabase.functions.invoke('sync-eduzz-evento', {
+          body: { turmaId, eduzzEventoId: eduzzId }
+        });
+        qtdAlunos = Number(syncRes?.sincronizados || 0);
+      }
+
+      criadas.push({ turmaId, eduzzEventoId: eduzzId, qtdAlunos });
+    }
+
+    invalidateCache('turmas');
+    invalidateCache('fichas');
+    invalidateCache('warroom');
+
+    return { ok: true, totalImportados: criadas.length, detalhes: criadas };
+  }
+
   if (method === 'POST' && /^\/turmas\/\d+\/sincronizar-eduzz$/.test(path)) {
     const turmaId = Number(path.split('/')[2]);
     const { data, error } = await supabase.functions.invoke('sync-eduzz-evento', {
