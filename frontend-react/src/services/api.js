@@ -136,7 +136,7 @@ async function listarPropostasFinanceiro(turmaId) {
   let qProps = supabase.from('propostas').select('id, aplicacao_id, produto_id, valor_total, valor_entrada, cashback, metodo_pagamento, forma_pagamento, quantidade_parcelas, valor_parcela, status, created_at, fechado_em, condicoes_especiais, desconto_aplicado, valor_original, valor, turma_id').order('id', { ascending: false });
   if (turmaId) qProps = qProps.eq('turma_id', Number(turmaId));
 
-  const [{ data: fichas, error: errF }, { data: propostas }, { data: analises }, { data: produtos }] = await Promise.all([
+  const [{ data: fichas, error: errF }, { data: propostas }, { data: produtos }] = await Promise.all([
     qFichas,
     qProps,
     supabase.from('produtos').select('id, nome, categoria')
@@ -151,7 +151,7 @@ async function listarPropostasFinanceiro(turmaId) {
       propPorFicha.set(fichaId, p);
     }
   }
-  const analisePorProp = new Map((analises || []).filter((a) => a.proposta_id).map((a) => [a.proposta_id, a]));
+  const analisePorProp = new Map();
   const prodPorId = new Map((produtos || []).map((pr) => [pr.id, pr]));
 
   const elegiveis = (fichas || []).filter((f) => {
