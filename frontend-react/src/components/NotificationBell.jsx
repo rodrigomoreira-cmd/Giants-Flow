@@ -232,6 +232,32 @@ export const formatarEventoAoVivo = (ev) => {
     };
   }
 
+  if (acao === 'IMPORTAR_BASE_TURMA') {
+    return {
+      titulo: 'Base de Participantes Importada',
+      descricao: det || 'Carga de participantes sincronizada na turma.',
+      icone: 'upload_file',
+      cor: '#166534',
+      fundo: '#dcfce7',
+      badge: 'Carga de Base',
+      rota: '/admin/cohorts',
+      prioridadeAlta: false
+    };
+  }
+
+  if (acao === 'ZERAR_MESAS_TURMA') {
+    return {
+      titulo: 'Salão de Mesas Zerado',
+      descricao: det || 'Mesas removidas e participantes desvinculados.',
+      icone: 'restart_alt',
+      cor: '#b45309',
+      fundo: '#fef3c7',
+      badge: 'Reset Salão',
+      rota: '/lunch',
+      prioridadeAlta: false
+    };
+  }
+
   if (acao === 'EDICAO_CASHBACK') {
     return {
       titulo: `Cashback Atualizado: ${emp}`,
@@ -367,8 +393,13 @@ export default function NotificationBell() {
 
   useEffect(() => {
     buscarNotificacoes();
-    const timer = setInterval(buscarNotificacoes, 6000);
-    return () => clearInterval(timer);
+    const onRealtime = () => buscarNotificacoes();
+    window.addEventListener('giants:realtime-sync', onRealtime);
+    const timer = setInterval(buscarNotificacoes, 30000);
+    return () => {
+      window.removeEventListener('giants:realtime-sync', onRealtime);
+      clearInterval(timer);
+    };
   }, [buscarNotificacoes]);
 
   useEffect(() => {

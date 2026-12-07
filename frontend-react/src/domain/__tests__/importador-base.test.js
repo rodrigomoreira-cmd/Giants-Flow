@@ -7,7 +7,7 @@ describe('Motor de Importacao de Base', () => {
       'Nome Completo\tEmpresa\tCNPJ\tWhatsApp\tE-mail\tFaturamento\tGIANTS',
       'Ana Souza\tAlpha Ltda\t12.345.678/0001-99\t(11) 99999-1111\tana@alpha.com\tR$ 2.500.000,00\tSim',
       'Bruno Souza\tAlpha Ltda\t12.345.678/0001-99\t(11) 99999-2222\tbruno@alpha.com\tR$ 2.500.000,00\tNão',
-      'Linha Invalida Sem Nome\t\t\t\t\t\t'
+      '\tEmpresa Sem Nome\t\t\t\t\t'
     ].join('\n');
 
     const res = interpretarBaseImportacao(tsv);
