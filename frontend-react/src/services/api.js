@@ -1198,6 +1198,19 @@ async function rotearSupabase(method, endpoint, body) {
       .in('id', idsGrupo)
       .select();
     if (error) throw new Error(error.message);
+
+    await registrarAuditoriaSb({
+      turmaId: base?.turma_id,
+      fichaId: targetId,
+      empresa: base?.empresa,
+      cnpj: base?.cnpj || base?.cpf_cnpj,
+      acao: aprovou ? 'APROVACAO_ALCADA_COMERCIAL' : 'RECUSA_ALCADA_COMERCIAL',
+      detalhes: body.parecer || (aprovou ? 'Alçada comercial aprovada.' : 'Alçada comercial recusada.')
+    });
+
+    invalidateCache('fichas');
+    invalidateCache('warroom');
+
     return data.find((r) => r.id === targetId) || data[0];
   }
   if (method === 'POST' && path === '/financeiro/analisar') {
@@ -1226,6 +1239,34 @@ async function rotearSupabase(method, endpoint, body) {
       .in('id', idsGrupo)
       .select();
     if (error) throw new Error(error.message);
+
+    // Sincroniza status da proposta na tabela propostas para o grupo aprovado/recusado
+    await supabase
+      .from('propostas')
+      .update({
+        status: novoStatus,
+        fechado_em: novoStatus !== 'recusada' ? new Date().toISOString() : null
+      })
+      .in('aplicacao_id', idsGrupo);
+
+    await registrarAuditoriaSb({
+      turmaId: base?.turma_id,
+      fichaId: targetId,
+      empresa: base?.empresa,
+      cnpj: base?.cnpj || base?.cpf_cnpj,
+      acao:
+        novoStatus === 'aprovada'
+          ? 'APROVACAO_FINANCEIRA'
+          : novoStatus === 'aprovada_com_ressalva'
+          ? 'APROVACAO_RESSALVA_FINANCEIRA'
+          : 'RECUSA_FINANCEIRA',
+      detalhes: body.parecer || `Deliberação financeira: ${novoStatus}`
+    });
+
+    invalidateCache('fichas');
+    invalidateCache('turmas');
+    invalidateCache('warroom');
+
     return data.find((r) => r.id === targetId) || data[0];
   }
   if (method === 'POST' && path === '/financeiro/devolver') {

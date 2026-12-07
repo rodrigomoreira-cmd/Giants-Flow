@@ -212,6 +212,7 @@ export default function Companies() {
         const isDecisaoFutura =
           !isDevolvidoAjuste &&
           !isFechadoAprovado &&
+          !isFechadoAprovado &&
           sociosNaoGiants.some((m) => {
             const et = String(m.etapa_funil || '').trim().toLowerCase();
             return ['decisao_futura', 'follow_up'].includes(et);
