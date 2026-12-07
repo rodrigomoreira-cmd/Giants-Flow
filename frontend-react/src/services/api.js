@@ -145,10 +145,21 @@ async function listarPropostasFinanceiro(turmaId) {
 
   if (errF) throw new Error(errF.message);
 
+  const fichaIdPorAplicacao = new Map();
+  for (const f of fichas || []) {
+    if (f.aplicacao_id) fichaIdPorAplicacao.set(Number(f.aplicacao_id), Number(f.id));
+    fichaIdPorAplicacao.set(Number(f.id), Number(f.id));
+  }
+
   const propPorFicha = new Map();
   for (const p of propostas || []) {
-    if (p.aplicacao_id && !propPorFicha.has(p.aplicacao_id)) {
-      propPorFicha.set(p.aplicacao_id, p);
+    const appId = Number(p.aplicacao_id || 0);
+    if (appId && !propPorFicha.has(appId)) {
+      propPorFicha.set(appId, p);
+    }
+    const fIdMapeado = fichaIdPorAplicacao.get(appId);
+    if (fIdMapeado && !propPorFicha.has(fIdMapeado)) {
+      propPorFicha.set(fIdMapeado, p);
     }
   }
   const analisePorProp = new Map((analises || []).filter((a) => a.proposta_id).map((a) => [a.proposta_id, a]));
