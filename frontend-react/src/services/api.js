@@ -1046,7 +1046,8 @@ async function rotearSupabase(method, endpoint, body) {
       .update({
         ficha_fechada: false,
         etapa_funil: 'em_entrevista',
-        status_aprovacao: 'pendente',
+        status_aprovacao: null,
+        aprovacao_comercial_status: 'NAO_EXIGIDA',
         reaberta_em: new Date().toISOString(),
         motivo_reabertura: body.motivo || 'Reaberta para nova tratativa',
         updated_at: new Date().toISOString()
@@ -1054,6 +1055,12 @@ async function rotearSupabase(method, endpoint, body) {
       .in('id', idsGrupo)
       .select();
     if (error) throw new Error(error.message);
+
+    // Retira propostas anteriores da fila ativa de aprovacao enquanto a ficha esta reaberta
+    await supabase
+      .from('propostas')
+      .update({ status: 'reaberta' })
+      .in('aplicacao_id', idsGrupo);
 
     await registrarAuditoriaSb({
       turmaId: base.turma_id,

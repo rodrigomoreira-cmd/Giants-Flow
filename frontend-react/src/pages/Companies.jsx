@@ -236,7 +236,7 @@ export default function Companies() {
           sociosNaoGiants.some((m) => {
             const et = String(m.etapa_funil || '').trim().toLowerCase();
             const st = String(m.status_aprovacao || '').trim().toLowerCase();
-            return et === 'aguardando_aprovacao' || st === 'pendente' || (Boolean(m.ficha_fechada) && Boolean(m.dados_proposta));
+            return Boolean(m.ficha_fechada) && (et === 'aguardando_aprovacao' || st === 'pendente' || Boolean(m.dados_proposta));
           });
 
         const fichaComProposta = sociosNaoGiants.find((m) => m.dados_proposta || Number(m.valor_negociado || 0) > 0);
