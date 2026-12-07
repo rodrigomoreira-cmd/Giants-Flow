@@ -205,7 +205,15 @@ async function listarPropostasFinanceiro(turmaIdRaw) {
     }
 
     const prodObj = prodPorId.get(Number(p?.produto_id || dpRaw?.produtoId));
-    const produtoNome = dpRaw?.produtoNome || prodObj?.nome || 'GIANTS';
+    const produtoNome = dpRaw?.produtoNome || prodObj?.nome || (Number(p?.valor_total || f.valor_negociado || 0) > 0 && Number(p?.valor_total || f.valor_negociado || 0) < 60000 ? 'Acelerador Empresarial (AE)' : 'GIANTS');
+    const categoriaInferida =
+      dpRaw?.categoriaProduto ||
+      prodObj?.categoria ||
+      (String(produtoNome).toUpperCase().includes('PAC')
+        ? 'PAC'
+        : String(produtoNome).toUpperCase().includes('AE') || String(produtoNome).toUpperCase().includes('ACELERADOR')
+        ? 'AE'
+        : 'GIANTS');
 
     return {
       ...f,
@@ -225,6 +233,7 @@ async function listarPropostasFinanceiro(turmaIdRaw) {
       af_motivo_recusa: af?.motivo_recusa ?? null,
       af_observacoes_auditoria: af?.observacoes_auditoria ?? null,
       produto_nome: produtoNome,
+      produto_categoria: categoriaInferida,
       chave_empresa: gerarChaveEmpresa(f)
     };
   });

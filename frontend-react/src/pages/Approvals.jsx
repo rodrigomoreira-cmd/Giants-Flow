@@ -712,10 +712,10 @@ export default function Approvals() {
                           background: '#ffedd5',
                           color: '#9a3412'
                         }}>
-                          {dp.categoriaProduto || 'GIANTS'}
+                          {dp.categoriaProduto || prop.produto_categoria || 'GIANTS'}
                         </span>
                         <span style={{ fontWeight: '700', color: '#0f172a', fontSize: '0.82rem' }}>
-                          {prop.produto_nome || 'GIANTS'}
+                          {prop.produto_nome || dp.produtoNome || 'GIANTS'}
                         </span>
                       </div>
                       {Array.isArray(dp.sociosDetalhes) && dp.sociosDetalhes.filter((s) => s.entraNoContrato).length > 0 && (
