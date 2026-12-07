@@ -80,6 +80,46 @@ async function buscarMesmaEmpresaNaTurma(fichaBase) {
 }
 
 // Consulta projetada na view leve vw_fichas_operacao (Egress mínimo: sem Base64)
+const COLS_VW_FICHAS_OPERACAO = [
+  'id', 'turma_id', 'nome_participante', 'nome_cracha', 'empresa',
+  'cpf_cnpj', 'cnpj', 'telefone', 'whatsapp', 'email', 'cargo',
+  'origem', 'status', 'etapa_funil', 'almoco_pago', 'cortesia_almoco',
+  'atendimento_sem_almoco', 'membro_giants', 'valor_almoco', 'mesa_alocada',
+  'assento_alocado', 'entrevistador_id', 'entrevistadores_ids', 'valor_negociado',
+  'desconto_concedido', 'cashback', 'cv_cartao', 'faturamento',
+  'numero_colaboradores', 'nicho', 'cidade', 'estado',
+  'historico_produtos_elegiveis', 'valor_investido_pac_ae', 'cashback_upgrade_90_pct',
+  'ficha_fechada', 'fechada_em', 'status_aprovacao', 'analise_credito_status',
+  'status_serasa_codigo', 'status_serasa_texto', 'parecer_financeiro',
+  'aprovacao_comercial_status', 'aprovacao_comercial_por', 'aprovacao_comercial_por_nome',
+  'aprovacao_comercial_em', 'aprovacao_comercial_parecer', 'motivos_alcada_json',
+  'momento_aplicacao', 'captador_id', 'created_at', 'updated_at',
+  'dados_proposta_leve', 'tem_comprovante'
+].join(', ');
+
+let _cacheUsuariosAtivos = { ts: 0, promise: null, data: null };
+async function buscarUsuariosAtivosCache(ttlMs = 60000) {
+  const agora = Date.now();
+  if (_cacheUsuariosAtivos.data && (agora - _cacheUsuariosAtivos.ts) < ttlMs) {
+    return { data: _cacheUsuariosAtivos.data, error: null };
+  }
+  if (_cacheUsuariosAtivos.promise) return _cacheUsuariosAtivos.promise;
+  _cacheUsuariosAtivos.promise = supabase
+    .from('usuarios')
+    .select('id, nome, email, papel, ativo')
+    .eq('ativo', true)
+    .order('nome')
+    .then((res) => {
+      if (!res.error && Array.isArray(res.data)) {
+        _cacheUsuariosAtivos = { ts: Date.now(), promise: null, data: res.data };
+      } else {
+        _cacheUsuariosAtivos.promise = null;
+      }
+      return res;
+    });
+  return _cacheUsuariosAtivos.promise;
+}
+
 const inFlightFichasTurma = new Map();
 
 function resolverTurmaAtivaFallback(turmaId) {
@@ -110,8 +150,7 @@ async function _buscarTodasFichasPorTurmaInterno(turmaId) {
 
   while (true) {
     let query = supabase
-      .from('vw_fichas_operacao')
-      .select('*')
+      .from('vw_fichas_operacao').select(COLS_VW_FICHAS_OPERACAO)
       .order('id', { ascending: true })
       .range(from, from + pageSize - 1);
 
@@ -152,8 +191,7 @@ async function listarPropostasFinanceiro(turmaIdRaw) {
   const turmaId = resolverTurmaAtivaFallback(turmaIdRaw);
   if (!turmaId) return [];
   let qFichas = supabase
-    .from('vw_fichas_operacao')
-    .select('*')
+    .from('vw_fichas_operacao').select(COLS_VW_FICHAS_OPERACAO)
     .not('etapa_funil', 'in', '("decisao_futura","nao_fechou","cancelado")')
     .order('updated_at', { ascending: false, nullsFirst: false });
 
@@ -843,7 +881,7 @@ async function rotearSupabase(method, endpoint, body) {
   if (method === 'GET' && path === '/auxiliares') {
     const turmaId = params.get('turmaId') || params.get('turma_id');
     const [{ data: usuarios }, turmas, { data: mesas }, fichas] = await Promise.all([
-      supabase.from('usuarios').select('id, nome, email, papel, ativo').eq('ativo', true).order('nome'),
+      buscarUsuariosAtivosCache(),
       listarTurmasComContagem(),
       (turmaId
         ? supabase.from('mesas').select('id, numero, capacidade_total, tem_entrevistador, entrevistador_id, entrevistadores_ids').gte('numero', Number(turmaId) * 1000).lt('numero', Number(turmaId) * 1000 + 1000).order('numero')
@@ -988,7 +1026,7 @@ async function rotearSupabase(method, endpoint, body) {
   }
   if (method === 'PATCH' && /^\/clientes\/\d+\/almoco$/.test(path)) {
     const id = Number(path.split('/')[2]);
-    const { data: base, error: errB } = await supabase.from('vw_fichas_operacao').select('*').eq('id', id).single();
+    const { data: base, error: errB } = await supabase.from('vw_fichas_operacao').select(COLS_VW_FICHAS_OPERACAO).eq('id', id).single();
     if (errB) throw new Error(errB.message);
 
     const idsGrupo = Array.isArray(body.todos_empresa_ids) && body.todos_empresa_ids.length > 0
@@ -1209,7 +1247,7 @@ async function rotearSupabase(method, endpoint, body) {
   }
   if (method === 'POST' && path === '/entrevistas/resultado') {
     const fichaId = Number(body.fichaId || body.aplicacaoId || body.id);
-    const { data: base } = await supabase.from('vw_fichas_operacao').select('*').eq('id', fichaId).single();
+    const { data: base } = await supabase.from('vw_fichas_operacao').select(COLS_VW_FICHAS_OPERACAO).eq('id', fichaId).single();
     const idsGrupo = await buscarMesmaEmpresaNaTurma(base);
     const resultadoNorm = String(body.resultado || '').toLowerCase();
     const jaTemPropostaOuVenda = ['aguardando_aprovacao', 'fechamento', 'concluido'].includes(
@@ -1257,8 +1295,7 @@ async function rotearSupabase(method, endpoint, body) {
     }
 
     const { data: base, error: errBase } = await supabase
-      .from('vw_fichas_operacao')
-      .select('*')
+      .from('vw_fichas_operacao').select(COLS_VW_FICHAS_OPERACAO)
       .eq('id', fichaId)
       .single();
     if (errBase || !base) throw new Error('Ficha não encontrada para reabertura.');
@@ -1351,7 +1388,7 @@ async function rotearSupabase(method, endpoint, body) {
   }
   if (method === 'POST' && path === '/propostas') {
     const fichaId = Number(body.aplicacaoId || body.aplicacao_id || body.fichaId);
-    const { data: base, error: errB } = await supabase.from('vw_fichas_operacao').select('*').eq('id', fichaId).single();
+    const { data: base, error: errB } = await supabase.from('vw_fichas_operacao').select(COLS_VW_FICHAS_OPERACAO).eq('id', fichaId).single();
     if (errB) throw new Error(errB.message);
 
     let aplicacaoId = Number(base.aplicacao_id || fichaId);
@@ -1492,7 +1529,7 @@ async function rotearSupabase(method, endpoint, body) {
     const aprovou = ['aprovado', 'aprovada', 'aprovar'].includes(decNorm);
     const op = getOperadorAtual();
 
-    const { data: base } = await supabase.from('vw_fichas_operacao').select('*').eq('id', targetId).single();
+    const { data: base } = await supabase.from('vw_fichas_operacao').select(COLS_VW_FICHAS_OPERACAO).eq('id', targetId).single();
     const idsGrupo = await buscarMesmaEmpresaNaTurma(base);
 
     const { data, error } = await supabase
@@ -1532,7 +1569,7 @@ async function rotearSupabase(method, endpoint, body) {
     const novoStatus = decNorm.includes('ressalva') ? 'aprovada_com_ressalva' : decNorm.includes('recus') || decNorm.includes('neg') ? 'recusada' : 'aprovada';
     const novaEtapa = novoStatus === 'recusada' ? 'negociacao' : 'fechamento';
 
-    const { data: base } = await supabase.from('vw_fichas_operacao').select('*').eq('id', targetId).single();
+    const { data: base } = await supabase.from('vw_fichas_operacao').select(COLS_VW_FICHAS_OPERACAO).eq('id', targetId).single();
     const idsGrupo = await buscarMesmaEmpresaNaTurma(base);
 
     const { data, error } = await supabase
@@ -1584,7 +1621,7 @@ async function rotearSupabase(method, endpoint, body) {
   }
   if (method === 'POST' && path === '/financeiro/devolver') {
     const targetId = Number(body.fichaId || body.proposta_id);
-    const { data: base } = await supabase.from('vw_fichas_operacao').select('*').eq('id', targetId).single();
+    const { data: base } = await supabase.from('vw_fichas_operacao').select(COLS_VW_FICHAS_OPERACAO).eq('id', targetId).single();
     const idsGrupo = await buscarMesmaEmpresaNaTurma(base);
 
     const { data, error } = await supabase
@@ -1603,7 +1640,7 @@ async function rotearSupabase(method, endpoint, body) {
   }
   if (method === 'PATCH' && /^\/propostas\/\d+\/vender$/.test(path)) {
     const id = Number(path.split('/')[2]);
-    const { data: base } = await supabase.from('vw_fichas_operacao').select('*').eq('id', id).single();
+    const { data: base } = await supabase.from('vw_fichas_operacao').select(COLS_VW_FICHAS_OPERACAO).eq('id', id).single();
     const idsGrupo = await buscarMesmaEmpresaNaTurma(base);
     const { data, error } = await supabase
       .from('fichas')
