@@ -58,6 +58,7 @@ export default function AdminCohorts() {
     meta_competencia: '',
     meta_caixa: '',
     tipo_evento: 'INTERNO',
+    eduzz_evento_id: '',
     qtd_mesas: 40
   });
 
@@ -115,6 +116,8 @@ export default function AdminCohorts() {
       meta_competencia: '',
       meta_caixa: '',
       tipo_evento: 'INTERNO',
+      eduzz_evento_id: '',
+    eduzz_evento_id: '',
       qtd_mesas: 40
     });
     setModalAberto(true);
@@ -133,6 +136,7 @@ export default function AdminCohorts() {
       meta_competencia: Number(t.meta_competencia || 0) > 0 ? String(t.meta_competencia) : '',
       meta_caixa: Number(t.meta_caixa || 0) > 0 ? String(t.meta_caixa) : '',
       tipo_evento: t.tipo_evento || 'INTERNO',
+      eduzz_evento_id: t.eduzz_evento_id || '',
       qtd_mesas: Number(t.qtd_mesas || 40)
     });
     setModalAberto(true);
@@ -152,6 +156,7 @@ export default function AdminCohorts() {
       meta_competencia: Number(form.meta_competencia) || 0,
       meta_caixa: Number(form.meta_caixa) || 0,
       tipo_evento: form.tipo_evento || 'INTERNO',
+      eduzz_evento_id: form.eduzz_evento_id?.trim() || null,
       qtd_mesas: Number(form.qtd_mesas) || 40
     };
 
@@ -213,6 +218,27 @@ export default function AdminCohorts() {
     () => interpretarBaseImportacao(textoBaseImportacao),
     [textoBaseImportacao]
   );
+
+  const [sincronizandoEduzzId, setSincronizandoEduzzId] = useState(null);
+
+  const sincronizarEventoEduzz = async (t) => {
+    const evId = String(t.eduzz_evento_id || '').trim();
+    if (!evId) {
+      alertaSistema('Configure primeiro o "ID do Evento / Produto na Eduzz" clicando em Editar / Metas.');
+      return;
+    }
+    try {
+      setSincronizandoEduzzId(t.id);
+      const res = await api.post(`/turmas/${t.id}/sincronizar-eduzz`, { eduzzEventoId: evId });
+      await carregarTurmas();
+      await recarregarTurmas();
+      alertaSistema(`Sincronização Eduzz concluída: ${res.sincronizados || 0} participante(s) atualizados nas mesas e fichas.`);
+    } catch (err) {
+      alertaSistema('Erro na sincronização API Eduzz: ' + err.message);
+    } finally {
+      setSincronizandoEduzzId(null);
+    }
+  };
 
   const abrirModalImportacao = (t) => {
     setTurmaImportacao(t);
@@ -701,6 +727,26 @@ export default function AdminCohorts() {
                   </div>
 
                   <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                    {t.tipo_evento === 'EXTERNO_EDUZZ' && (
+                      <button
+                        type="button"
+                        disabled={sincronizandoEduzzId === t.id}
+                        onClick={() => sincronizarEventoEduzz(t)}
+                        style={{
+                          background: '#6d28d9',
+                          border: 'none',
+                          color: '#ffffff',
+                          padding: '0.4rem 0.65rem',
+                          borderRadius: '7px',
+                          fontSize: '0.75rem',
+                          fontWeight: '800',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {sincronizandoEduzzId === t.id ? 'Sincronizando...' : '↻ Sincronizar API'}
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       onClick={() => abrirModalImportacao(t)}
@@ -1061,6 +1107,21 @@ export default function AdminCohorts() {
                   <option value="EXTERNO_EDUZZ">Evento Externo — Eduzz / Blinket (Lista de Ingressos)</option>
                 </select>
               </div>
+
+              {form.tipo_evento === 'EXTERNO_EDUZZ' && (
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '700', color: '#1d4ed8', marginBottom: '0.3rem' }}>
+                    ID do Evento / Produto na Eduzz (Blinket)
+                  </label>
+                  <input
+                    type="text"
+                    value={form.eduzz_evento_id}
+                    onChange={(e) => setForm({ ...form, eduzz_evento_id: e.target.value })}
+                    placeholder="Ex: 2458910"
+                    style={{ width: '100%', padding: '0.58rem', borderRadius: '8px', border: '1.5px solid #93c5fd', background: '#eff6ff', fontSize: '0.88rem', boxSizing: 'border-box' }}
+                  />
+                </div>
+              )}
 
               <div>
                 <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '700', color: '#475569', marginBottom: '0.3rem' }}>

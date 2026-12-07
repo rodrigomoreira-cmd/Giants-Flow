@@ -619,6 +619,20 @@ async function rotearSupabase(method, endpoint, body) {
     return data || [];
   }
 
+  if (method === 'POST' && /^\/turmas\/\d+\/sincronizar-eduzz$/.test(path)) {
+    const turmaId = Number(path.split('/')[2]);
+    const { data, error } = await supabase.functions.invoke('sync-eduzz-evento', {
+      body: { turmaId, eduzzEventoId: body.eduzzEventoId }
+    });
+    if (error) throw new Error(error.message || 'Falha ao chamar função sync-eduzz-evento.');
+    if (data?.error) throw new Error(data.error);
+
+    invalidateCache('fichas');
+    invalidateCache('turmas');
+    invalidateCache('warroom');
+    return data;
+  }
+
   if (method === 'GET' && path === '/turmas') {
     return listarTurmasComContagem();
   }
@@ -634,6 +648,7 @@ async function rotearSupabase(method, endpoint, body) {
         data_fim: body.data_fim || null,
         tipo_evento: body.tipo_evento || 'INTERNO',
         origem_externa: body.tipo_evento === 'EXTERNO_EDUZZ' ? 'EDUZZ_BLINKET' : null,
+        eduzz_evento_id: body.eduzz_evento_id ? String(body.eduzz_evento_id).trim() : null,
         qtd_mesas: Number(body.qtd_mesas || 15),
         meta_caixa: Number(body.meta_caixa || 0),
         meta_competencia: Number(body.meta_competencia || 0)
@@ -656,8 +671,10 @@ async function rotearSupabase(method, endpoint, body) {
         data_fim: body.data_fim || null,
         tipo_evento: body.tipo_evento || 'INTERNO',
         origem_externa: body.tipo_evento === 'EXTERNO_EDUZZ' ? 'EDUZZ_BLINKET' : null,
+        eduzz_evento_id: body.eduzz_evento_id ? String(body.eduzz_evento_id).trim() : null,
         tipo_evento: body.tipo_evento || 'INTERNO',
         origem_externa: body.tipo_evento === 'EXTERNO_EDUZZ' ? 'EDUZZ_BLINKET' : null,
+        eduzz_evento_id: body.eduzz_evento_id ? String(body.eduzz_evento_id).trim() : null,
         qtd_mesas: Number(body.qtd_mesas || 15),
         meta_caixa: Number(body.meta_caixa || 0),
         meta_competencia: Number(body.meta_competencia || 0),
