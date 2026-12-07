@@ -154,7 +154,7 @@ async function listarPropostasFinanceiro(turmaIdRaw) {
   let qFichas = supabase
     .from('vw_fichas_operacao')
     .select('*')
-    .not('etapa_funil', 'in', '("decisao_futura","nao_fechou")')
+    .not('etapa_funil', 'in', '("decisao_futura","nao_fechou","cancelado")')
     .order('updated_at', { ascending: false, nullsFirst: false });
 
   if (turmaId) qFichas = qFichas.eq('turma_id', Number(turmaId));
@@ -846,8 +846,8 @@ async function rotearSupabase(method, endpoint, body) {
       supabase.from('usuarios').select('id, nome, email, papel, ativo').eq('ativo', true).order('nome'),
       listarTurmasComContagem(),
       (turmaId
-        ? supabase.from('mesas').select('*').gte('numero', Number(turmaId) * 1000).lt('numero', Number(turmaId) * 1000 + 1000).order('numero')
-        : supabase.from('mesas').select('*').lt('numero', 1000).order('numero')),
+        ? supabase.from('mesas').select('id, numero, capacidade_total, tem_entrevistador, entrevistador_id, entrevistadores_ids').gte('numero', Number(turmaId) * 1000).lt('numero', Number(turmaId) * 1000 + 1000).order('numero')
+        : supabase.from('mesas').select('id, numero, capacidade_total, tem_entrevistador, entrevistador_id, entrevistadores_ids').lt('numero', 1000).order('numero')),
       turmaId ? buscarTodasFichasPorTurma(turmaId) : Promise.resolve([])
     ]);
 
