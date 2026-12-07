@@ -978,7 +978,27 @@ async function rotearSupabase(method, endpoint, body) {
     const fichaId = Number(body.fichaId || body.aplicacaoId || body.id);
     const { data: base } = await supabase.from('vw_fichas_operacao').select('*').eq('id', fichaId).single();
     const idsGrupo = await buscarMesmaEmpresaNaTurma(base);
-    const etapa = body.etapa_funil || (body.resultado === 'nao_fechou' ? 'nao_fechou' : 'decisao_futura');
+    const resultadoNorm = String(body.resultado || '').toLowerCase();
+    const jaTemPropostaOuVenda = ['aguardando_aprovacao', 'fechamento', 'concluido'].includes(
+      String(base?.etapa_funil || '').toLowerCase()
+    ) || Boolean(base?.dados_proposta_leve);
+
+    if (jaTemPropostaOuVenda && !['decisao_futura', 'nao_fechou'].includes(resultadoNorm)) {
+      const { data: atualizadas } = await supabase
+        .from('fichas')
+        .update({
+          mesa_alocada: null,
+          assento_alocado: null,
+          ficha_fechada: true,
+          updated_at: new Date().toISOString()
+        })
+        .in('id', idsGrupo)
+        .select();
+      invalidateCache('fichas');
+      return { sucesso: true, fichas: atualizadas || [] };
+    }
+
+    const etapa = body.etapa_funil || (resultadoNorm === 'nao_fechou' ? 'nao_fechou' : 'decisao_futura');
 
     const { data, error } = await supabase
       .from('fichas')
@@ -1161,6 +1181,30 @@ async function rotearSupabase(method, endpoint, body) {
       .single();
 
     if (errF) throw new Error(errF.message);
+
+    // Sincroniza etapa_funil e status_aprovacao com os demais socios do mesmo CNPJ na turma
+    const idsGrupoProp = await buscarMesmaEmpresaNaTurma(fichaAtualizada);
+    const sociosRestantes = idsGrupoProp.filter((gid) => Number(gid) !== Number(aplicacaoId));
+    if (sociosRestantes.length > 0) {
+      await supabase
+        .from('fichas')
+        .update({
+          etapa_funil: 'aguardando_aprovacao',
+          status_aprovacao: 'pendente',
+          aprovacao_comercial_status: statusAlcada,
+          ficha_fechada: true,
+          fechada_em: new Date().toISOString(),
+          fechada_por: op.id,
+          mesa_alocada: null,
+          assento_alocado: null,
+          updated_at: new Date().toISOString()
+        })
+        .in('id', sociosRestantes);
+    }
+
+    invalidateCache('fichas');
+    invalidateCache('turmas');
+    invalidateCache('warroom');
 
     await registrarAuditoriaSb({
       turmaId,
