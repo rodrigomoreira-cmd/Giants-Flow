@@ -91,19 +91,16 @@ function resolverTurmaAtivaFallback(turmaId) {
   return 0;
 }
 
-async function buscarTodasFichasPorTurma(turmaId, permitirGlobal = false) {
+async function buscarTodasFichasPorTurma(turmaId, permitirGlobal = false, forceRefresh = false) {
   const tIdResolvido = permitirGlobal ? Number(turmaId || 0) : resolverTurmaAtivaFallback(turmaId);
   if (!permitirGlobal && !tIdResolvido) return [];
 
-  const chave = permitirGlobal && !tIdResolvido ? 'all' : String(tIdResolvido);
-  if (inFlightFichasTurma.has(chave)) {
-    return inFlightFichasTurma.get(chave);
-  }
-  const promessa = _buscarTodasFichasPorTurmaInterno(tIdResolvido || null).finally(() => {
-    inFlightFichasTurma.delete(chave);
-  });
-  inFlightFichasTurma.set(chave, promessa);
-  return promessa;
+  const chave = permitirGlobal && !tIdResolvido ? 'fichas:all' : `fichas:turma:${tIdResolvido}`;
+  return cachedFetch(
+    chave,
+    () => _buscarTodasFichasPorTurmaInterno(tIdResolvido || null),
+    { ttlMs: 20000, forceRefresh }
+  );
 }
 
 async function _buscarTodasFichasPorTurmaInterno(turmaId) {
@@ -1267,6 +1264,45 @@ async function rotearSupabase(method, endpoint, body) {
   if (method === 'GET' && path === '/war-room/resumo') {
     return montarResumoWarRoom(params.get('turmaId') || params.get('turma_id'));
   }
+  if (method === 'POST' && path === '/entrevistas/auto-distribuir') {
+    const turmaId = resolverTurmaAtivaFallback(body?.turmaId);
+    const alocacoes = Array.isArray(body?.alocacoes) ? body.alocacoes : [];
+    if (!turmaId || alocacoes.length === 0) {
+      throw new Error('Nenhuma alocação válida informada para distribuição automática.');
+    }
+
+    let totalAlocados = 0;
+    for (const item of alocacoes) {
+      const ids = (item.fichaIds || []).map(Number).filter(Boolean);
+      const mesaNum = Number(item.mesaNumero || 0);
+      if (ids.length === 0 || mesaNum <= 0) continue;
+
+      const { error } = await supabase
+        .from('fichas')
+        .update({
+          mesa_alocada: mesaNum,
+          etapa_funil: 'em_entrevista',
+          updated_at: new Date().toISOString()
+        })
+        .in('id', ids)
+        .eq('turma_id', turmaId);
+
+      if (error) throw new Error(error.message);
+      totalAlocados += ids.length;
+    }
+
+    await registrarAuditoriaSb({
+      turmaId,
+      acao: 'ALOCACAO_MESA',
+      detalhes: `Distribuição automática no salão: ${totalAlocados} participante(s) alocado(s) em ${alocacoes.length} empresa(s).`
+    });
+
+    invalidateCache('fichas');
+    invalidateCache('turmas');
+    invalidateCache('warroom');
+    return { ok: true, totalAlocados };
+  }
+
   if (method === 'GET' && path === '/notificacoes') {
     const turmaId = params.get('turmaId') || params.get('turma_id');
     let qEv = supabase
@@ -1276,15 +1312,22 @@ async function rotearSupabase(method, endpoint, body) {
       .limit(35);
     if (turmaId) qEv = qEv.eq('turma_id', Number(turmaId));
 
-    const [{ data: eventos }, fichas] = await Promise.all([qEv, turmaId ? buscarTodasFichasPorTurma(turmaId) : Promise.resolve([])]);
+    const qPend = turmaId
+      ? supabase
+          .from('fichas')
+          .select('id, status_aprovacao, aprovacao_comercial_status, etapa_funil')
+          .eq('turma_id', Number(turmaId))
+          .eq('status_aprovacao', 'pendente')
+      : Promise.resolve({ data: [] });
+
+    const [{ data: eventos }, { data: pendRows }] = await Promise.all([qEv, qPend]);
     let pendentesComercial = 0;
     let pendentesFinanceiro = 0;
-    for (const f of fichas) {
-      const st = f.status_aprovacao || 'pendente';
+    for (const f of pendRows || []) {
       const com = f.aprovacao_comercial_status || 'NAO_EXIGIDA';
-      if (st === 'pendente' && com === 'PENDENTE' && !['decisao_futura', 'nao_fechou', 'reprovado'].includes(f.etapa_funil)) {
+      if (com === 'PENDENTE' && !['decisao_futura', 'nao_fechou', 'reprovado'].includes(f.etapa_funil)) {
         pendentesComercial += 1;
-      } else if (st === 'pendente' && com !== 'PENDENTE' && f.etapa_funil === 'aguardando_aprovacao') {
+      } else if (com !== 'PENDENTE' && f.etapa_funil === 'aguardando_aprovacao') {
         pendentesFinanceiro += 1;
       }
     }
