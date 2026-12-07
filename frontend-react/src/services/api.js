@@ -1,3 +1,4 @@
+import { interpretarBaseImportacao, soDigitos } from '../domain/importador-base';
 import { cachedFetch, invalidateCache } from '../lib/queryCache';
 import { supabase } from '../lib/supabase';
 import {
@@ -346,6 +347,180 @@ async function rotearSupabase(method, endpoint, body) {
   }
 
   // ================= TURMAS =================
+  if (method === 'POST' && /^\/turmas\/\d+\/importar-base$/.test(path)) {
+    const turmaId = Number(path.split('/')[2]);
+    const conteudo = String(body?.conteudo || '');
+    const interpretado = interpretarBaseImportacao(conteudo);
+    const itens = interpretado.registros || [];
+
+    if (!turmaId || itens.length === 0) {
+      throw new Error('Nenhum participante válido encontrado para importar nesta turma.');
+    }
+
+    const inicioExec = new Date().toISOString();
+
+    try {
+      // 1 unica consulta leve das fichas existentes na turma para deduplicacao idempotente
+      const { data: existentes, error: errEx } = await supabase
+        .from('fichas')
+        .select('id, inscricao_externa_id, cpf, email, cnpj, cpf_cnpj, nome_participante')
+        .eq('turma_id', turmaId);
+      if (errEx) throw new Error(errEx.message);
+
+      const porInscricao = new Map();
+      const porCpf = new Map();
+      const porEmail = new Map();
+      const porNomeDoc = new Map();
+
+      for (const f of existentes || []) {
+        if (f.inscricao_externa_id) porInscricao.set(String(f.inscricao_externa_id).trim(), f);
+        const cpfD = soDigitos(f.cpf);
+        if (cpfD) porCpf.set(cpfD, f);
+        if (f.email) porEmail.set(String(f.email).trim().toLowerCase(), f);
+        const docD = soDigitos(f.cnpj || f.cpf_cnpj);
+        const chaveND = `${String(f.nome_participante || '').trim().toLowerCase()}|${docD}`;
+        porNomeDoc.set(chaveND, f);
+      }
+
+      const paraInserir = [];
+      const paraAtualizar = [];
+
+      for (const item of itens) {
+        const cpfD = soDigitos(item.cpf);
+        const emailL = item.email ? String(item.email).trim().toLowerCase() : '';
+        const docD = soDigitos(item.cnpj || item.cpf_cnpj);
+        const chaveND = `${String(item.nome_participante || '').trim().toLowerCase()}|${docD}`;
+
+        const matchExistente =
+          (item.inscricao_externa_id && porInscricao.get(item.inscricao_externa_id)) ||
+          (cpfD && porCpf.get(cpfD)) ||
+          (emailL && porEmail.get(emailL)) ||
+          porNomeDoc.get(chaveND) ||
+          null;
+
+        if (matchExistente) {
+          paraAtualizar.push({ id: matchExistente.id, item });
+        } else {
+          paraInserir.push({
+            turma_id: turmaId,
+            nome_participante: item.nome_participante,
+            nome_cracha: item.nome_cracha,
+            empresa: item.empresa,
+            nome_fantasia: item.nome_fantasia,
+            cnpj: item.cnpj,
+            cpf: item.cpf,
+            cpf_cnpj: item.cpf_cnpj,
+            telefone: item.telefone,
+            whatsapp: item.whatsapp,
+            email: item.email,
+            cargo: item.cargo,
+            faturamento: item.faturamento,
+            numero_colaboradores: item.numero_colaboradores,
+            nicho: item.nicho,
+            cidade: item.cidade,
+            estado: item.estado,
+            membro_giants: item.membro_giants,
+            almoco_pago: item.almoco_pago,
+            cortesia_almoco: item.cortesia_almoco,
+            valor_almoco: item.valor_almoco,
+            cashback: item.cashback,
+            valor_investido_pac_ae: item.valor_investido_pac_ae,
+            inscricao_externa_id: item.inscricao_externa_id,
+            origem: item.origem,
+            etapa_funil: 'ficha_preenchida',
+            status: 'ativo'
+          });
+        }
+      }
+
+      let inseridosCount = 0;
+      const chunkSize = 200;
+
+      for (let i = 0; i < paraInserir.length; i += chunkSize) {
+        const lote = paraInserir.slice(i, i + chunkSize);
+        const { data: insertedRows, error: errIns } = await supabase
+          .from('fichas')
+          .insert(lote)
+          .select('id');
+        if (errIns) throw new Error(errIns.message);
+        inseridosCount += (insertedRows || []).length;
+      }
+
+      let atualizadosCount = 0;
+      for (const { id, item } of paraAtualizar) {
+        const patch = {
+          nome_participante: item.nome_participante,
+          nome_cracha: item.nome_cracha,
+          empresa: item.empresa,
+          nome_fantasia: item.nome_fantasia,
+          cnpj: item.cnpj,
+          cpf: item.cpf,
+          cpf_cnpj: item.cpf_cnpj,
+          telefone: item.telefone,
+          whatsapp: item.whatsapp,
+          email: item.email,
+          cargo: item.cargo,
+          faturamento: item.faturamento,
+          numero_colaboradores: item.numero_colaboradores,
+          nicho: item.nicho,
+          cidade: item.cidade,
+          estado: item.estado,
+          membro_giants: item.membro_giants,
+          almoco_pago: item.almoco_pago,
+          cortesia_almoco: item.cortesia_almoco,
+          valor_almoco: item.valor_almoco,
+          cashback: item.cashback,
+          valor_investido_pac_ae: item.valor_investido_pac_ae,
+          inscricao_externa_id: item.inscricao_externa_id
+        };
+        const { error: errUpd } = await supabase.from('fichas').update(patch).eq('id', id);
+        if (!errUpd) atualizadosCount += 1;
+      }
+
+      await registrarAuditoriaSb({
+        turmaId,
+        acao: 'IMPORTAR_BASE_TURMA',
+        detalhes: `Importacao concluida na turma #${turmaId}: ${inseridosCount} novo(s), ${atualizadosCount} atualizado(s), ${interpretado.resumo.empresasUnicas} empresa(s)`
+      });
+
+      await supabase.from('sync_health_status').upsert({
+        job_name: 'importador_base_turma',
+        ultima_execucao: new Date().toISOString(),
+        ultimo_sucesso: new Date().toISOString(),
+        status: 'ok',
+        verificadas: itens.length,
+        atualizadas: inseridosCount + atualizadosCount,
+        falhas_consecutivas: 0,
+        ultimo_erro: null,
+        updated_at: new Date().toISOString()
+      });
+
+      invalidateCache('fichas');
+      invalidateCache('turmas');
+      invalidateCache('warroom');
+
+      return {
+        ok: true,
+        inseridos: inseridosCount,
+        atualizados: atualizadosCount,
+        totalProcessados: itens.length,
+        empresasUnicas: interpretado.resumo.empresasUnicas,
+        sociosAgrupados: interpretado.resumo.sociosAgrupados
+      };
+    } catch (err) {
+      await supabase.from('sync_health_status').upsert({
+        job_name: 'importador_base_turma',
+        ultima_execucao: new Date().toISOString(),
+        status: 'erro',
+        verificadas: itens.length,
+        atualizadas: 0,
+        ultimo_erro: err.message,
+        updated_at: new Date().toISOString()
+      });
+      throw err;
+    }
+  }
+
   if (method === 'GET' && path === '/turmas') {
     return listarTurmasComContagem();
   }

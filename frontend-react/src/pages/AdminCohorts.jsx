@@ -1,8 +1,9 @@
-﻿import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
 import { useTurma } from '../context/TurmaContext';
 import { alertaSistema, confirmarSistema } from '../context/ModalContext';
+import { interpretarBaseImportacao } from '../domain/importador-base';
 
 const fmtBRL = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const fmtNum = (v) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 0 });
@@ -35,6 +36,12 @@ export default function AdminCohorts() {
   const [busca, setBusca] = useState('');
   const [filtroStatus, setFiltroStatus] = useState('TODAS'); // ATIVAS | TODAS | ENCERRADAS
   const [turmaOperacionalId, setTurmaOperacionalId] = useState(() => String(localStorage.getItem('turma_ativa_id') || '1491'));
+
+  // Modal de Importacao Inteligente de Base (Excel / Colar Tabela / CSV)
+  const [turmaImportacao, setTurmaImportacao] = useState(null);
+  const [textoBaseImportacao, setTextoBaseImportacao] = useState('');
+  const [importandoBase, setImportandoBase] = useState(false);
+  const [resultadoImportacao, setResultadoImportacao] = useState(null);
 
   // Modal de Criação / Edição
   const [modalAberto, setModalAberto] = useState(false);
@@ -192,6 +199,43 @@ export default function AdminCohorts() {
       { total: 0, ativas: 0, alunos: 0, competencia: 0 }
     );
   }, [turmas]);
+
+  const previaImportacao = useMemo(
+    () => interpretarBaseImportacao(textoBaseImportacao),
+    [textoBaseImportacao]
+  );
+
+  const abrirModalImportacao = (t) => {
+    setTurmaImportacao(t);
+    setTextoBaseImportacao('');
+    setResultadoImportacao(null);
+  };
+
+  const lerArquivoBase = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const txt = await file.text();
+    setTextoBaseImportacao(txt);
+    setResultadoImportacao(null);
+  };
+
+  const confirmarImportacaoBase = async () => {
+    if (!turmaImportacao || previaImportacao.registros.length === 0) return;
+    try {
+      setImportandoBase(true);
+      setResultadoImportacao(null);
+      const res = await api.post(`/turmas/${turmaImportacao.id}/importar-base`, {
+        conteudo: textoBaseImportacao
+      });
+      setResultadoImportacao(res);
+      await carregarTurmas();
+      await recarregarTurmas();
+    } catch (err) {
+      alertaSistema('Erro na importação da base: ' + err.message);
+    } finally {
+      setImportandoBase(false);
+    }
+  };
 
   const turmasFiltradas = useMemo(() => {
     const q = busca.trim().toLowerCase();
@@ -562,6 +606,176 @@ export default function AdminCohorts() {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* MODAL DE IMPORTACAO INTELIGENTE DE BASE (EXCEL / COLAR TABELA / CSV) */}
+      {turmaImportacao && (
+        <div
+          style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.7)', backdropFilter: 'blur(3px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '1rem' }}
+          onClick={() => !importandoBase && setTurmaImportacao(null)}
+        >
+          <div
+            style={{ background: '#fff', borderRadius: '16px', width: '100%', maxWidth: '820px', maxHeight: '90vh', overflowY: 'auto', padding: '1.75rem', boxShadow: '0 25px 50px rgba(0, 0, 0, 0.3)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', marginBottom: '1rem' }}>
+              <div>
+                <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#166534', background: '#dcfce7', padding: '0.2rem 0.55rem', borderRadius: '6px' }}>
+                  CARGA IDEMPOTENTE • TURMA #{turmaImportacao.id}
+                </span>
+                <h3 style={{ margin: '0.4rem 0 0.15rem', fontSize: '1.25rem', fontWeight: '800', color: '#0f172a' }}>
+                  Importar Base — {turmaImportacao.nome}
+                </h3>
+                <div style={{ fontSize: '0.8rem', color: '#64748b' }}>
+                  Cole diretamente do Excel / Google Sheets (<strong>Ctrl+C → Ctrl+V</strong>) ou selecione um arquivo <strong>.csv / .tsv</strong>. Sócios do mesmo CNPJ são agrupados automaticamente.
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={importandoBase}
+                onClick={() => setTurmaImportacao(null)}
+                style={{ background: 'transparent', border: 'none', fontSize: '1.15rem', fontWeight: '800', color: '#64748b', cursor: 'pointer' }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '0.6rem' }}>
+              <label style={{ fontSize: '0.8rem', fontWeight: '700', color: '#334155' }}>
+                Colar linhas da planilha (com cabeçalho):
+              </label>
+              <label
+                style={{
+                  background: '#f8fafc',
+                  border: '1px solid #cbd5e1',
+                  color: '#0f172a',
+                  padding: '0.38rem 0.75rem',
+                  borderRadius: '8px',
+                  fontSize: '0.78rem',
+                  fontWeight: '700',
+                  cursor: 'pointer'
+                }}
+              >
+                Selecionar Arquivo (.csv / .tsv)
+                <input type="file" accept=".csv,.tsv,.txt" onChange={lerArquivoBase} style={{ display: 'none' }} />
+              </label>
+            </div>
+
+            <textarea
+              rows={6}
+              value={textoBaseImportacao}
+              onChange={(e) => {
+                setTextoBaseImportacao(e.target.value);
+                setResultadoImportacao(null);
+              }}
+              placeholder={'Ex: Nome Completo\tEmpresa\tCNPJ\tWhatsApp\tE-mail\tFaturamento\tGIANTS\nJoão Silva\tEmpresa Exemplo Ltda\t12.345.678/0001-90\t(11) 99999-0000\tjoao@empresa.com\tR$ 5.000.000,00\tSim'}
+              style={{
+                width: '100%',
+                padding: '0.75rem',
+                borderRadius: '10px',
+                border: '1px solid #cbd5e1',
+                fontFamily: 'monospace',
+                fontSize: '0.8rem',
+                boxSizing: 'border-box',
+                background: '#f8fafc'
+              }}
+            />
+
+            {/* RESUMO DA PRÉ-VISUALIZAÇÃO */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.6rem', marginTop: '0.95rem' }}>
+              <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '9px', padding: '0.65rem', textAlign: 'center' }}>
+                <div style={{ fontSize: '1.2rem', fontWeight: '900', color: '#0f172a' }}>{previaImportacao.resumo.validos}</div>
+                <div style={{ fontSize: '0.68rem', fontWeight: '700', color: '#64748b' }}>Participantes Válidos</div>
+              </div>
+              <div style={{ background: '#fff7ed', border: '1px solid #fed7aa', borderRadius: '9px', padding: '0.65rem', textAlign: 'center' }}>
+                <div style={{ fontSize: '1.2rem', fontWeight: '900', color: '#ff5722' }}>{previaImportacao.resumo.empresasUnicas}</div>
+                <div style={{ fontSize: '0.68rem', fontWeight: '700', color: '#9a3412' }}>Empresas / CNPJs</div>
+              </div>
+              <div style={{ background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: '9px', padding: '0.65rem', textAlign: 'center' }}>
+                <div style={{ fontSize: '1.2rem', fontWeight: '900', color: '#0369a1' }}>{previaImportacao.resumo.sociosAgrupados}</div>
+                <div style={{ fontSize: '0.68rem', fontWeight: '700', color: '#0369a1' }}>Sócios Agrupados</div>
+              </div>
+              <div style={{ background: '#fefce8', border: '1px solid #fde047', borderRadius: '9px', padding: '0.65rem', textAlign: 'center' }}>
+                <div style={{ fontSize: '1.2rem', fontWeight: '900', color: '#a16207' }}>{previaImportacao.resumo.giants}</div>
+                <div style={{ fontSize: '0.68rem', fontWeight: '700', color: '#a16207' }}>Membros GIANTS</div>
+              </div>
+              <div style={{ background: previaImportacao.resumo.invalidos > 0 ? '#fef2f2' : '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '9px', padding: '0.65rem', textAlign: 'center' }}>
+                <div style={{ fontSize: '1.2rem', fontWeight: '900', color: previaImportacao.resumo.invalidos > 0 ? '#dc2626' : '#64748b' }}>
+                  {previaImportacao.resumo.invalidos}
+                </div>
+                <div style={{ fontSize: '0.68rem', fontWeight: '700', color: '#64748b' }}>Linhas Ignoradas</div>
+              </div>
+            </div>
+
+            {previaImportacao.registros.length > 0 && (
+              <div style={{ marginTop: '0.95rem', border: '1px solid #e2e8f0', borderRadius: '10px', overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
+                  <thead>
+                    <tr style={{ background: '#f1f5f9', color: '#334155', textAlign: 'left' }}>
+                      <th style={{ padding: '0.5rem 0.65rem' }}>Participante</th>
+                      <th style={{ padding: '0.5rem 0.65rem' }}>Empresa</th>
+                      <th style={{ padding: '0.5rem 0.65rem' }}>CNPJ</th>
+                      <th style={{ padding: '0.5rem 0.65rem' }}>WhatsApp</th>
+                      <th style={{ padding: '0.5rem 0.65rem' }}>GIANTS</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {previaImportacao.registros.slice(0, 8).map((r) => (
+                      <tr key={r.linha} style={{ borderTop: '1px solid #f1f5f9' }}>
+                        <td style={{ padding: '0.45rem 0.65rem', fontWeight: '700', color: '#0f172a' }}>{r.nome_participante}</td>
+                        <td style={{ padding: '0.45rem 0.65rem', color: '#334155' }}>{r.empresa}</td>
+                        <td style={{ padding: '0.45rem 0.65rem', fontFamily: 'monospace', color: '#475569' }}>{r.cnpj || '—'}</td>
+                        <td style={{ padding: '0.45rem 0.65rem', color: '#475569' }}>{r.whatsapp || '—'}</td>
+                        <td style={{ padding: '0.45rem 0.65rem', fontWeight: '800', color: r.membro_giants ? '#b45309' : '#94a3b8' }}>
+                          {r.membro_giants ? 'SIM' : 'Não'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {previaImportacao.registros.length > 8 && (
+                  <div style={{ padding: '0.4rem 0.65rem', fontSize: '0.72rem', color: '#64748b', background: '#f8fafc' }}>
+                    Exibindo as 8 primeiras de {previaImportacao.registros.length} linhas válidas.
+                  </div>
+                )}
+              </div>
+            )}
+
+            {resultadoImportacao && (
+              <div style={{ marginTop: '0.9rem', background: '#dcfce7', border: '1px solid #86efac', color: '#166534', padding: '0.75rem 1rem', borderRadius: '10px', fontSize: '0.84rem', fontWeight: '700' }}>
+                Carga concluída: <strong>{resultadoImportacao.inseridos}</strong> novo(s) inserido(s) e <strong>{resultadoImportacao.atualizados}</strong> atualizado(s) na turma #{turmaImportacao.id}.
+              </div>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.1rem', borderTop: '1px solid #f1f5f9', paddingTop: '1rem' }}>
+              <button
+                type="button"
+                disabled={importandoBase}
+                onClick={() => setTurmaImportacao(null)}
+                style={{ background: '#fff', border: '1px solid #cbd5e1', padding: '0.58rem 1rem', borderRadius: '8px', fontWeight: '700', cursor: 'pointer', color: '#475569' }}
+              >
+                Fechar
+              </button>
+              <button
+                type="button"
+                disabled={importandoBase || previaImportacao.registros.length === 0}
+                onClick={confirmarImportacaoBase}
+                style={{
+                  background: previaImportacao.registros.length > 0 ? '#16a34a' : '#94a3b8',
+                  color: '#fff',
+                  border: 'none',
+                  padding: '0.58rem 1.35rem',
+                  borderRadius: '8px',
+                  fontWeight: '800',
+                  cursor: previaImportacao.registros.length > 0 ? 'pointer' : 'not-allowed'
+                }}
+              >
+                {importandoBase ? 'Importando...' : `Importar ${previaImportacao.registros.length} Participante(s)`}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
