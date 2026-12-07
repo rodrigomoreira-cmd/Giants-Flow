@@ -1026,8 +1026,19 @@ async function rotearSupabase(method, endpoint, body) {
     return { sucesso: true, fichas: data };
   }
   if (method === 'POST' && (path === '/entrevistas/reabrir' || /^\/entrevistas\/\d+\/reabrir$/.test(path))) {
-    const fichaId = Number(path.split('/')[2] || body.fichaId || body.id);
-    const { data: base } = await supabase.from('vw_fichas_operacao').select('*').eq('id', fichaId).single();
+    const segId = Number(path.split('/')[2]);
+    const fichaId = Number.isFinite(segId) && segId > 0 ? segId : Number(body.fichaId || body.id || 0);
+    if (!Number.isFinite(fichaId) || fichaId <= 0) {
+      throw new Error('ID da ficha inválido para reabertura.');
+    }
+
+    const { data: base, error: errBase } = await supabase
+      .from('vw_fichas_operacao')
+      .select('*')
+      .eq('id', fichaId)
+      .single();
+    if (errBase || !base) throw new Error('Ficha não encontrada para reabertura.');
+
     const idsGrupo = await buscarMesmaEmpresaNaTurma(base);
 
     const { data, error } = await supabase
@@ -1043,6 +1054,20 @@ async function rotearSupabase(method, endpoint, body) {
       .in('id', idsGrupo)
       .select();
     if (error) throw new Error(error.message);
+
+    await registrarAuditoriaSb({
+      turmaId: base.turma_id,
+      fichaId,
+      empresa: base.empresa,
+      cnpj: base.cnpj || base.cpf_cnpj,
+      acao: 'REABERTURA_FICHA_ADMIN',
+      detalhes: body.motivo || 'Ficha reaberta para nova tratativa comercial.'
+    });
+
+    invalidateCache('fichas');
+    invalidateCache('turmas');
+    invalidateCache('warroom');
+
     return { sucesso: true, fichas: data };
   }
 
