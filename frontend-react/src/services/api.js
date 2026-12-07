@@ -367,6 +367,79 @@ async function rotearSupabase(method, endpoint, body) {
     const inicioExec = new Date().toISOString();
 
     try {
+      const { data: turmaInfo } = await supabase
+        .from('turmas')
+        .select('id, tipo_evento')
+        .eq('id', turmaId)
+        .maybeSingle();
+
+      const usarTabelaEventosExternos =
+        String(turmaInfo?.tipo_evento || '').toUpperCase() === 'EXTERNO_EDUZZ' ||
+        Boolean(interpretado.isEventoExternoEduzz);
+
+      if (usarTabelaEventosExternos) {
+        const loteExterno = itens.map((item, idx) => ({
+          turma_id: turmaId,
+          participante_nome: item.nome_participante,
+          participante_email: item.email,
+          participante_telefone: item.whatsapp || item.telefone,
+          participante_documento: item.cpf_cnpj || item.cnpj || item.cpf,
+          empresa: item.empresa,
+          numero_ingresso: item.numero_ingresso || item.inscricao_externa_id || `EXT-${turmaId}-${idx + 1}`,
+          status_ingresso: item.status_ingresso || 'Ativo',
+          tipo_ingresso: item.tipo_ingresso,
+          comprador_nome: item.comprador_nome,
+          marcadores: item.marcadores,
+          checkin_realizado: Boolean(item.checkin_realizado),
+          checkin_em: item.checkin_realizado ? new Date().toISOString() : null,
+          updated_at: new Date().toISOString()
+        }));
+
+        const chunkExt = 200;
+        let processadosExt = 0;
+        for (let i = 0; i < loteExterno.length; i += chunkExt) {
+          const slice = loteExterno.slice(i, i + chunkExt);
+          const { data: upserted, error: errExt } = await supabase
+            .from('eventos_externos_participantes')
+            .upsert(slice, { onConflict: 'turma_id,numero_ingresso' })
+            .select('id');
+          if (errExt) throw new Error(errExt.message);
+          processadosExt += (upserted || []).length;
+        }
+
+        await registrarAuditoriaSb({
+          turmaId,
+          acao: 'IMPORTAR_EVENTO_EXTERNO_EDUZZ',
+          detalhes: `Carga Eduzz/Blinket na turma #${turmaId}: ${processadosExt} participante(s) sincronizado(s) com mesas e fichas.`
+        });
+
+        await supabase.from('sync_health_status').upsert({
+          job_name: 'importador_base_turma',
+          ultima_execucao: new Date().toISOString(),
+          ultimo_sucesso: new Date().toISOString(),
+          status: 'ok',
+          verificadas: itens.length,
+          atualizadas: processadosExt,
+          falhas_consecutivas: 0,
+          ultimo_erro: null,
+          updated_at: new Date().toISOString()
+        });
+
+        invalidateCache('fichas');
+        invalidateCache('turmas');
+        invalidateCache('warroom');
+
+        return {
+          ok: true,
+          modo: 'EXTERNO_EDUZZ',
+          inseridos: processadosExt,
+          atualizados: 0,
+          totalProcessados: itens.length,
+          empresasUnicas: interpretado.resumo.empresasUnicas,
+          sociosAgrupados: interpretado.resumo.sociosAgrupados
+        };
+      }
+
       // 1 unica consulta leve das fichas existentes na turma para deduplicacao idempotente
       const { data: existentes, error: errEx } = await supabase
         .from('fichas')
@@ -559,6 +632,8 @@ async function rotearSupabase(method, endpoint, body) {
         status_evento: body.status_evento || (body.ativa !== false ? 'ATIVO' : 'ENCERRADO'),
         data_inicio: body.data_inicio || null,
         data_fim: body.data_fim || null,
+        tipo_evento: body.tipo_evento || 'INTERNO',
+        origem_externa: body.tipo_evento === 'EXTERNO_EDUZZ' ? 'EDUZZ_BLINKET' : null,
         qtd_mesas: Number(body.qtd_mesas || 15),
         meta_caixa: Number(body.meta_caixa || 0),
         meta_competencia: Number(body.meta_competencia || 0)
@@ -579,6 +654,10 @@ async function rotearSupabase(method, endpoint, body) {
         status_evento: body.status_evento,
         data_inicio: body.data_inicio || null,
         data_fim: body.data_fim || null,
+        tipo_evento: body.tipo_evento || 'INTERNO',
+        origem_externa: body.tipo_evento === 'EXTERNO_EDUZZ' ? 'EDUZZ_BLINKET' : null,
+        tipo_evento: body.tipo_evento || 'INTERNO',
+        origem_externa: body.tipo_evento === 'EXTERNO_EDUZZ' ? 'EDUZZ_BLINKET' : null,
         qtd_mesas: Number(body.qtd_mesas || 15),
         meta_caixa: Number(body.meta_caixa || 0),
         meta_competencia: Number(body.meta_competencia || 0),

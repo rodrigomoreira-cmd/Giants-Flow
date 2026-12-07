@@ -57,6 +57,7 @@ export default function AdminCohorts() {
     ativa: true,
     meta_competencia: '',
     meta_caixa: '',
+    tipo_evento: 'INTERNO',
     qtd_mesas: 40
   });
 
@@ -113,6 +114,7 @@ export default function AdminCohorts() {
       ativa: true,
       meta_competencia: '',
       meta_caixa: '',
+      tipo_evento: 'INTERNO',
       qtd_mesas: 40
     });
     setModalAberto(true);
@@ -130,6 +132,7 @@ export default function AdminCohorts() {
       ativa: Boolean(t.ativa),
       meta_competencia: Number(t.meta_competencia || 0) > 0 ? String(t.meta_competencia) : '',
       meta_caixa: Number(t.meta_caixa || 0) > 0 ? String(t.meta_caixa) : '',
+      tipo_evento: t.tipo_evento || 'INTERNO',
       qtd_mesas: Number(t.qtd_mesas || 40)
     });
     setModalAberto(true);
@@ -148,6 +151,7 @@ export default function AdminCohorts() {
       ativa: form.status_evento !== 'ENCERRADA',
       meta_competencia: Number(form.meta_competencia) || 0,
       meta_caixa: Number(form.meta_caixa) || 0,
+      tipo_evento: form.tipo_evento || 'INTERNO',
       qtd_mesas: Number(form.qtd_mesas) || 40
     };
 
@@ -286,6 +290,52 @@ export default function AdminCohorts() {
     const a = document.createElement('a');
     a.href = url;
     a.download = 'modelo_importacao_giants_flow.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const baixarModeloEduzzCsv = () => {
+    const cabecalho = [
+      'Participante',
+      'Nº ingresso',
+      'Status',
+      'Tipo de ingresso',
+      'Comprador',
+      'Marcadores',
+      'Check-in',
+      'Ações'
+    ].join(';');
+
+    const ex1 = [
+      'Carlos Eduardo Mendes',
+      'EDZ-900145',
+      'Ativo',
+      'Ingresso VIP + Almoço',
+      'Mendes Logística Ltda',
+      'VIP; Almoço Pago',
+      'Realizado',
+      ''
+    ].join(';');
+
+    const ex2 = [
+      'Fernanda Souza Lima',
+      'EDZ-900146',
+      'Ativo',
+      'Ingresso Standard',
+      'Fernanda Souza Lima',
+      'Lead Externo',
+      'Pendente',
+      ''
+    ].join(';');
+
+    const csvConteudo = '\uFEFF' + [cabecalho, ex1, ex2].join('\r\n');
+    const blob = new Blob([csvConteudo], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'modelo_evento_externo_eduzz_blinket.csv';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -527,6 +577,11 @@ export default function AdminCohorts() {
                           {t.codigo}
                         </span>
                       )}
+                      {t.tipo_evento === 'EXTERNO_EDUZZ' && (
+                        <span style={{ fontSize: '0.68rem', fontWeight: '800', color: '#1d4ed8', background: '#dbeafe', border: '1px solid #93c5fd', padding: '0.2rem 0.55rem', borderRadius: '6px' }}>
+                          EDUZZ • EXTERNO
+                        </span>
+                      )}
                       {isOperacionalAtual && (
                         <span style={{ fontSize: '0.68rem', fontWeight: '800', color: '#ffffff', background: '#ff5722', padding: '0.2rem 0.55rem', borderRadius: '6px' }}>
                           EM USO
@@ -645,7 +700,24 @@ export default function AdminCohorts() {
                     </button>
                   </div>
 
-                  <div style={{ display: 'flex', gap: '0.35rem' }}>
+                  <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      onClick={() => abrirModalImportacao(t)}
+                      style={{
+                        background: '#eff6ff',
+                        border: '1px solid #bfdbfe',
+                        color: '#1d4ed8',
+                        padding: '0.4rem 0.65rem',
+                        borderRadius: '7px',
+                        fontSize: '0.75rem',
+                        fontWeight: '800',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      + Importar Base
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => abrirModalEdicao(t)}
@@ -730,6 +802,23 @@ export default function AdminCohorts() {
               <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                 <button
                   type="button"
+                  onClick={baixarModeloEduzzCsv}
+                  style={{
+                    background: '#f5f3ff',
+                    border: '1px solid #ddd6fe',
+                    color: '#6d28d9',
+                    padding: '0.38rem 0.75rem',
+                    borderRadius: '8px',
+                    fontSize: '0.78rem',
+                    fontWeight: '800',
+                    cursor: 'pointer'
+                  }}
+                >
+                  Modelo Eduzz / Blinket CSV
+                </button>
+
+                <button
+                  type="button"
                   onClick={baixarModeloCsv}
                   style={{
                     background: '#eff6ff',
@@ -742,7 +831,7 @@ export default function AdminCohorts() {
                     cursor: 'pointer'
                   }}
                 >
-                  Baixar Modelo CSV
+                  Modelo Padrão CSV
                 </button>
 
                 <label
@@ -957,6 +1046,20 @@ export default function AdminCohorts() {
                     <option value="ENCERRADA">✕ Encerrada (Inativa / Histórico)</option>
                   </select>
                 </div>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '700', color: '#475569', marginBottom: '0.3rem' }}>
+                  Tipo do Evento *
+                </label>
+                <select
+                  value={form.tipo_evento}
+                  onChange={(e) => setForm({ ...form, tipo_evento: e.target.value })}
+                  style={{ width: '100%', padding: '0.58rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.88rem', background: '#fff', boxSizing: 'border-box' }}
+                >
+                  <option value="INTERNO">Turma Interna (Acelerador Empresarial / GIANTS)</option>
+                  <option value="EXTERNO_EDUZZ">Evento Externo — Eduzz / Blinket (Lista de Ingressos)</option>
+                </select>
               </div>
 
               <div>

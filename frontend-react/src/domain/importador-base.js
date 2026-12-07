@@ -70,6 +70,24 @@ const ALIASES = {
   ],
   origem: [
     'origem', 'canal', 'fonte', 'utm_source'
+  ],
+  numero_ingresso: [
+    'n ingresso', 'no ingresso', 'numero ingresso', 'numero do ingresso', 'ingresso', 'ticket', 'codigo ingresso'
+  ],
+  status_ingresso: [
+    'status', 'status ingresso', 'situacao', 'status do ingresso'
+  ],
+  tipo_ingresso: [
+    'tipo de ingresso', 'tipo ingresso', 'categoria ingresso', 'lote', 'modalidade'
+  ],
+  comprador_nome: [
+    'comprador', 'nome comprador', 'titular compra', 'buyer'
+  ],
+  marcadores: [
+    'marcadores', 'marcador', 'tags', 'tag', 'etiquetas'
+  ],
+  checkin_status: [
+    'check in', 'checkin', 'check-in', 'presenca', 'credenciado'
   ]
 };
 
@@ -286,14 +304,25 @@ export function interpretarBaseImportacao(conteudoBruto) {
     const valorAlmoco = parseNumeroBR(bruto.valor_almoco);
     const cashback = parseNumeroBR(bruto.cashback);
     const valorInvestidoPacAe = parseNumeroBR(bruto.valor_investido_pac_ae);
-    const inscricaoExternaId = String(bruto.inscricao_externa_id || '').trim() || null;
-    const origem = String(bruto.origem || '').trim() || 'importacao_base';
+    const numeroIngresso = String(bruto.numero_ingresso || bruto.inscricao_externa_id || '').trim() || null;
+    const statusIngresso = String(bruto.status_ingresso || '').trim() || 'Ativo';
+    const tipoIngresso = String(bruto.tipo_ingresso || '').trim() || null;
+    const compradorNome = String(bruto.comprador_nome || '').trim() || null;
+    const marcadores = String(bruto.marcadores || '').trim() || null;
+    const checkinRaw = String(bruto.checkin_status || '').trim();
+    const checkinRealizado = parseBooleanoBR(checkinRaw) || /realizado|feito|ok|presente|credenciado/i.test(checkinRaw);
+    const inscricaoExternaId = numeroIngresso || String(bruto.inscricao_externa_id || '').trim() || null;
+    const origem = String(bruto.origem || '').trim() || (numeroIngresso ? 'EDUZZ_EXTERNO' : 'importacao_base');
+    const empresaFinal = String(bruto.empresa || '').trim() || compradorNome || nome;
+    const almocoAutoIngresso =
+      almocoPago ||
+      /(vip|almoco|almoço|full|black|diamond|camarote)/i.test(`${tipoIngresso || ''} ${marcadores || ''}`);
 
     registros.push({
       linha: numLinha,
       nome_participante: nome,
       nome_cracha: cracha,
-      empresa,
+      empresa: empresaFinal,
       nome_fantasia: nomeFantasia,
       cnpj: cnpjDigits || null,
       cpf: cpfDigits || null,
@@ -308,12 +337,18 @@ export function interpretarBaseImportacao(conteudoBruto) {
       cidade,
       estado,
       membro_giants: membroGiants,
-      almoco_pago: almocoPago,
+      almoco_pago: almocoAutoIngresso,
       cortesia_almoco: cortesiaAlmoco,
       valor_almoco: valorAlmoco,
       cashback,
       valor_investido_pac_ae: valorInvestidoPacAe,
       inscricao_externa_id: inscricaoExternaId,
+      numero_ingresso: numeroIngresso,
+      status_ingresso: statusIngresso,
+      tipo_ingresso: tipoIngresso,
+      comprador_nome: compradorNome,
+      marcadores,
+      checkin_realizado: checkinRealizado,
       origem
     });
   });
@@ -341,9 +376,16 @@ export function interpretarBaseImportacao(conteudoBruto) {
     0
   );
 
+  const camposMapeadosLista = Array.from(mapaEfetivo.values());
+  const isEventoExternoEduzz =
+    camposMapeadosLista.includes('numero_ingresso') ||
+    camposMapeadosLista.includes('tipo_ingresso') ||
+    camposMapeadosLista.includes('comprador_nome');
+
   return {
     colunasDetectadas: primeiraLinha,
-    camposMapeados: Array.from(mapaEfetivo.values()),
+    camposMapeados: camposMapeadosLista,
+    isEventoExternoEduzz,
     registros,
     invalidos,
     gruposEmpresa,
@@ -353,7 +395,8 @@ export function interpretarBaseImportacao(conteudoBruto) {
       invalidos: invalidos.length,
       empresasUnicas: gruposEmpresa.length,
       sociosAgrupados,
-      giants: registros.filter((r) => r.membro_giants).length
+      giants: registros.filter((r) => r.membro_giants).length,
+      checkins: registros.filter((r) => r.checkin_realizado).length
     }
   };
 }
