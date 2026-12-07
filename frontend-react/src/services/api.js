@@ -272,6 +272,52 @@ async function montarResumoWarRoom(turmaId) {
   });
 }
 
+function normalizarNumeroMesaVisual(valor) {
+  if (valor == null || valor === '') return null;
+  const n = Number(valor);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return n >= 1000 ? n % 1000 : n;
+}
+
+async function sincronizarMesasValidasDaTurma(turmaId, fichas) {
+  const tId = Number(turmaId || 0);
+  if (!tId || !Array.isArray(fichas) || fichas.length === 0) return fichas;
+
+  const baseTurma = tId * 1000;
+  const { data: mesasTurma } = await supabase
+    .from('mesas')
+    .select('numero')
+    .gte('numero', baseTurma)
+    .lt('numero', baseTurma + 1000);
+
+  const numsValidos = new Set(
+    (mesasTurma || []).map((m) => normalizarNumeroMesaVisual(m.numero)).filter(Boolean)
+  );
+
+  const idsOrfaos = [];
+  for (const f of fichas) {
+    if (f.mesa_alocada != null) {
+      const mVis = normalizarNumeroMesaVisual(f.mesa_alocada);
+      if (!mVis || !numsValidos.has(mVis)) {
+        f.mesa_alocada = null;
+        f.assento_alocado = null;
+        idsOrfaos.push(f.id);
+      } else {
+        f.mesa_alocada = mVis;
+      }
+    }
+  }
+
+  if (idsOrfaos.length > 0) {
+    await supabase
+      .from('fichas')
+      .update({ mesa_alocada: null, assento_alocado: null })
+      .in('id', idsOrfaos);
+  }
+
+  return fichas;
+}
+
 async function rotearSupabase(method, endpoint, body) {
   const { path, params } = parseEndpoint(endpoint);
 
@@ -469,34 +515,9 @@ async function rotearSupabase(method, endpoint, body) {
 
   // ================= CLIENTES / FICHAS =================
   if (method === 'GET' && path === '/clientes') {
-    const fichas = await buscarTodasFichasPorTurma(query.turmaId);
-    if (query.turmaId) {
-      const tId = Number(query.turmaId);
-      const baseTurma = tId * 1000;
-      const { data: mesasTurma } = await supabase
-        .from('mesas')
-        .select('numero')
-        .gte('numero', baseTurma)
-        .lt('numero', baseTurma + 1000);
-      const numsValidos = new Set((mesasTurma || []).map((m) => Number(m.numero) % 1000));
-      const idsOrfaos = [];
-      for (const f of fichas) {
-        if (f.mesa_alocada != null) {
-          const mVis = Number(f.mesa_alocada) >= 1000 ? Number(f.mesa_alocada) % 1000 : Number(f.mesa_alocada);
-          if (!numsValidos.has(mVis)) {
-            f.mesa_alocada = null;
-            f.assento_alocado = null;
-            idsOrfaos.push(f.id);
-          } else {
-            f.mesa_alocada = mVis;
-          }
-        }
-      }
-      if (idsOrfaos.length > 0) {
-        await supabase.from('fichas').update({ mesa_alocada: null, assento_alocado: null }).in('id', idsOrfaos);
-      }
-    }
-    return fichas;
+    const tId = params.turmaId;
+    const fichas = await buscarTodasFichasPorTurma(tId);
+    return sincronizarMesasValidasDaTurma(tId, fichas);
   }
   if (method === 'POST' && path === '/clientes') {
     const { data, error } = await supabase
