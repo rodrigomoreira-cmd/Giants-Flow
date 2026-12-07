@@ -361,10 +361,24 @@ async function rotearSupabase(method, endpoint, body) {
       }
     }
 
-    const mesasEnriquecidas = (mesas || []).map((m) => ({
-      ...m,
-      ocupantes: ocupacaoPorMesa.get(Number(m.numero)) || ocupacaoPorMesa.get(Number(m.id)) || []
-    }));
+    const mesasEnriquecidas = (mesas || []).map((m) => {
+      const listaOcup = ocupacaoPorMesa.get(Number(m.numero)) || ocupacaoPorMesa.get(Number(m.id)) || [];
+      const detalhes = listaOcup.map((f) => ({
+        id: f.id,
+        entrevista_id: f.id,
+        aplicacao_id: f.id,
+        cliente_id: f.id,
+        nome: f.nome || f.cliente_nome || 'Participante',
+        nome_cracha: f.nome_cracha || (f.nome || 'Participante').split(' ')[0],
+        empresa: f.empresa || '',
+        membro_giants: Boolean(f.membro_giants)
+      }));
+      return {
+        ...m,
+        ocupantes: listaOcup,
+        ocupantes_detalhes: detalhes
+      };
+    });
 
     return {
       usuarios: usuarios || [],
