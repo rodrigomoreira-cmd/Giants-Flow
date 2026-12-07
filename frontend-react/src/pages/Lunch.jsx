@@ -650,7 +650,9 @@ export default function Lunch() {
   const adicionarMesa = async () => {
     const proximoNum = mesas.length > 0 ? Math.max(...mesas.map((m) => Number(m.numero) || 0)) + 1 : 1;
     try {
+      const tIdAtiva = turmaSelecionada || localStorage.getItem('turma_ativa_id') || '1491';
       await api.post('/mesas', {
+        turmaId: Number(tIdAtiva),
         numero: proximoNum,
         capacidade_total: 5,
         formato: 'redonda'

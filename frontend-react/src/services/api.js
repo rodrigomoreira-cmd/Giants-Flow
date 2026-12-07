@@ -352,33 +352,49 @@ async function rotearSupabase(method, endpoint, body) {
       turmaId ? buscarTodasFichasPorTurma(turmaId) : Promise.resolve([])
     ]);
 
+    const tIdNum = Number(turmaId || 0);
+    const baseTurma = tIdNum > 0 ? tIdNum * 1000 : 0;
+    const mesasDaTurma = (mesas || []).filter((m) => {
+      const num = Number(m.numero || 0);
+      if (tIdNum > 0) {
+        return num >= baseTurma && num < baseTurma + 1000;
+      }
+      return num < 1000;
+    });
+
     const ocupacaoPorMesa = new Map();
     for (const f of fichas) {
       if (f.mesa_alocada != null) {
-        const m = Number(f.mesa_alocada);
-        if (!ocupacaoPorMesa.has(m)) ocupacaoPorMesa.set(m, []);
-        ocupacaoPorMesa.get(m).push(f);
+        const mRaw = Number(f.mesa_alocada);
+        const mVisual = mRaw >= 1000 ? mRaw % 1000 : mRaw;
+        if (!ocupacaoPorMesa.has(mVisual)) ocupacaoPorMesa.set(mVisual, []);
+        ocupacaoPorMesa.get(mVisual).push(f);
       }
     }
 
-    const mesasEnriquecidas = (mesas || []).map((m) => {
-      const listaOcup = ocupacaoPorMesa.get(Number(m.numero)) || ocupacaoPorMesa.get(Number(m.id)) || [];
-      const detalhes = listaOcup.map((f) => ({
-        id: f.id,
-        entrevista_id: f.id,
-        aplicacao_id: f.id,
-        cliente_id: f.id,
-        nome: f.nome || f.cliente_nome || 'Participante',
-        nome_cracha: f.nome_cracha || (f.nome || 'Participante').split(' ')[0],
-        empresa: f.empresa || '',
-        membro_giants: Boolean(f.membro_giants)
-      }));
-      return {
-        ...m,
-        ocupantes: listaOcup,
-        ocupantes_detalhes: detalhes
-      };
-    });
+    const mesasEnriquecidas = mesasDaTurma
+      .map((m) => {
+        const numVisual = Number(m.numero) >= 1000 ? Number(m.numero) % 1000 : Number(m.numero);
+        const listaOcup = ocupacaoPorMesa.get(numVisual) || [];
+        const detalhes = listaOcup.map((f) => ({
+          id: f.id,
+          entrevista_id: f.id,
+          aplicacao_id: f.id,
+          cliente_id: f.id,
+          nome: f.nome || f.cliente_nome || 'Participante',
+          nome_cracha: f.nome_cracha || (f.nome || 'Participante').split(' ')[0],
+          empresa: f.empresa || '',
+          membro_giants: Boolean(f.membro_giants)
+        }));
+        return {
+          ...m,
+          numero: numVisual,
+          numero_db: Number(m.numero),
+          ocupantes: listaOcup,
+          ocupantes_detalhes: detalhes
+        };
+      })
+      .sort((a, b) => a.numero - b.numero);
 
     return {
       usuarios: usuarios || [],
@@ -539,20 +555,32 @@ async function rotearSupabase(method, endpoint, body) {
 
   // ================= MESAS E ENTREVISTAS =================
   if (method === 'POST' && path === '/mesas') {
-    const { data: maxM } = await supabase.from('mesas').select('numero').order('numero', { ascending: false }).limit(1);
-    const proxNumero = Number(maxM?.[0]?.numero || 0) + 1;
+    const tId = Number(body.turmaId || body.turma_id || 0);
+    const baseTurma = tId > 0 ? tId * 1000 : 0;
+    let queryMesas = supabase.from('mesas').select('numero').order('numero', { ascending: true });
+    if (tId > 0) {
+      queryMesas = queryMesas.gte('numero', baseTurma).lt('numero', baseTurma + 1000);
+    } else {
+      queryMesas = queryMesas.lt('numero', 1000);
+    }
+    const { data: existentes } = await queryMesas;
+    const usados = new Set((existentes || []).map((r) => (Number(r.numero) >= 1000 ? Number(r.numero) % 1000 : Number(r.numero))));
+    let proxVisual = 1;
+    while (usados.has(proxVisual)) proxVisual += 1;
+
+    const numeroDb = baseTurma + proxVisual;
     const { data, error } = await supabase
       .from('mesas')
       .insert({
-        numero: proxNumero,
-        capacidade_total: Number(body.capacidade_total || 4),
+        numero: numeroDb,
+        capacidade_total: Number(body.capacidade_total || 5),
         tem_entrevistador: false,
         entrevistadores_ids: []
       })
       .select()
       .single();
     if (error) throw new Error(error.message);
-    return data;
+    return { ...data, numero: proxVisual };
   }
   if (method === 'PATCH' && /^\/mesas\/\d+$/.test(path)) {
     const id = Number(path.split('/')[2]);
@@ -594,9 +622,14 @@ async function rotearSupabase(method, endpoint, body) {
   }
   if (method === 'DELETE' && /^\/mesas\/\d+$/.test(path)) {
     const id = Number(path.split('/')[2]);
-    const { data: mesa } = await supabase.from('mesas').select('*').or(`id.eq.${id},numero.eq.${id}`).maybeSingle();
+    const { data: mesa } = await supabase.from('mesas').select('*').eq('id', id).maybeSingle();
     if (mesa) {
-      await supabase.from('fichas').update({ mesa_alocada: null, assento_alocado: null }).eq('mesa_alocada', mesa.numero);
+      const numRaw = Number(mesa.numero);
+      const numVisual = numRaw >= 1000 ? numRaw % 1000 : numRaw;
+      const turmaMesa = numRaw >= 1000 ? Math.floor(numRaw / 1000) : null;
+      let qLib = supabase.from('fichas').update({ mesa_alocada: null, assento_alocado: null }).in('mesa_alocada', [numRaw, numVisual]);
+      if (turmaMesa) qLib = qLib.eq('turma_id', turmaMesa);
+      await qLib;
       await supabase.from('mesas').delete().eq('id', mesa.id);
     }
     return { ok: true };
