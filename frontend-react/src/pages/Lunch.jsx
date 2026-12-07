@@ -570,13 +570,13 @@ export default function Lunch() {
 
   const executarAlocacaoMesa = async (mesaId, mesaAlvo, pendentes, listaParaSentar, mesaVizinhaSugerida) => {
     try {
-      for (const socio of listaParaSentar) {
-        await api.post('/entrevistas/agendar', {
-          aplicacaoId: Number(socio.id),
-          mesaId: Number(mesaId),
-          mesaNumero: mesaAlvo ? Number(mesaAlvo.numero) : undefined
-        });
-      }
+      const idsParaSentar = listaParaSentar.map((s) => Number(s.id));
+      await api.post('/entrevistas/agendar', {
+        fichaId: idsParaSentar[0],
+        fichaIds: idsParaSentar,
+        mesaId: Number(mesaId),
+        mesaNumero: mesaAlvo ? Number(mesaAlvo.numero) : undefined
+      });
 
       const idsSentadosAgora = new Set(listaParaSentar.map((s) => String(s.id)));
       const restantes = pendentes.filter((s) => !idsSentadosAgora.has(String(s.id)));
@@ -651,12 +651,24 @@ export default function Lunch() {
     const proximoNum = mesas.length > 0 ? Math.max(...mesas.map((m) => Number(m.numero) || 0)) + 1 : 1;
     try {
       const tIdAtiva = turmaSelecionada || localStorage.getItem('turma_ativa_id') || '1491';
-      await api.post('/mesas', {
+      const criada = await api.post('/mesas', {
         turmaId: Number(tIdAtiva),
         numero: proximoNum,
         capacidade_total: 5,
         formato: 'redonda'
       });
+      if (criada && criada.id) {
+        setMesas((prev) => [
+          ...prev,
+          {
+            ...criada,
+            numero: Number(criada.numero || proximoNum),
+            capacidade_total: Number(criada.capacidade_total || 5),
+            ocupantesLista: [],
+            entrevistadoresLista: []
+          }
+        ]);
+      }
       carregarDados();
     } catch (err) {
       abrirModalAviso('erro', 'Erro ao Adicionar Mesa', err.message);

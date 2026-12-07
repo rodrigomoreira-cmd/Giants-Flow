@@ -602,46 +602,36 @@ async function rotearSupabase(method, endpoint, body) {
 
   // ================= MESAS E ENTREVISTAS =================
   if (method === 'POST' && path === '/mesas') {
-    const tId = Number(body.turmaId || body.turma_id || localStorage.getItem('turma_ativa_id') || 0);
+    const tId = Number(body.turmaId || localStorage.getItem('turma_ativa_id') || 0);
     const baseTurma = tId > 0 ? tId * 1000 : 0;
 
-    let queryMesas = supabase.from('mesas').select('numero').order('numero', { ascending: true });
-    if (tId > 0) {
-      queryMesas = queryMesas.gte('numero', baseTurma).lt('numero', baseTurma + 1000);
-    } else {
-      queryMesas = queryMesas.lt('numero', 1000);
-    }
-    const { data: existentes } = await queryMesas;
-    const usados = new Set(
-      (existentes || []).map((r) => (Number(r.numero) >= 1000 ? Number(r.numero) % 1000 : Number(r.numero)))
-    );
-
-    let proxVisual = 1;
-    while (usados.has(proxVisual)) proxVisual += 1;
-
-    for (let tentativa = 0; tentativa < 20; tentativa += 1) {
-      const numeroDb = baseTurma + proxVisual;
-      const { data, error } = await supabase
-        .from('mesas')
-        .insert({
-          numero: numeroDb,
-          capacidade_total: Number(body.capacidade_total || 5),
-          tem_entrevistador: false,
-          entrevistadores_ids: []
-        })
-        .select()
-        .single();
-
-      if (!error && data) {
-        return { ...data, numero: proxVisual };
+    let proxVisual = normalizarNumeroMesaVisual(body.numero);
+    if (!proxVisual) {
+      let queryMesas = supabase.from('mesas').select('numero');
+      if (tId > 0) {
+        queryMesas = queryMesas.gte('numero', baseTurma).lt('numero', baseTurma + 1000);
+      } else {
+        queryMesas = queryMesas.lt('numero', 1000);
       }
-      if (error && (error.code === '23505' || String(error.message).includes('duplicate'))) {
-        proxVisual += 1;
-        continue;
-      }
-      throw new Error(error?.message || 'Erro ao criar mesa.');
+      const { data: existentes } = await queryMesas;
+      const usados = new Set((existentes || []).map((r) => normalizarNumeroMesaVisual(r.numero)).filter(Boolean));
+      proxVisual = 1;
+      while (usados.has(proxVisual)) proxVisual += 1;
     }
-    throw new Error('Não foi possível encontrar um número livre para a mesa.');
+
+    const { data, error } = await supabase
+      .from('mesas')
+      .insert({
+        numero: baseTurma + proxVisual,
+        capacidade_total: Number(body.capacidade_total || 5),
+        tem_entrevistador: false,
+        entrevistadores_ids: []
+      })
+      .select()
+      .single();
+
+    if (error) throw new Error(error.message);
+    return { ...data, numero: proxVisual, numero_db: Number(data.numero), ocupantes: [], ocupantes_detalhes: [] };
   }
   if (method === 'PATCH' && /^\/mesas\/\d+$/.test(path)) {
     const id = Number(path.split('/')[2]);
@@ -740,22 +730,22 @@ async function rotearSupabase(method, endpoint, body) {
     return { liberados: data?.length || 0 };
   }
   if (method === 'POST' && path === '/entrevistas/agendar') {
-    const fichaId = Number(body.fichaId || body.aplicacaoId || body.id);
-    let mesaNum = Number(body.mesaNumero ?? body.mesa_numero ?? body.mesa ?? 0);
-    if (!mesaNum && body.mesaId) {
-      const { data: mesaRow } = await supabase
-        .from('mesas')
-        .select('id, numero')
-        .eq('id', Number(body.mesaId))
-        .maybeSingle();
-      const raw = Number(mesaRow?.numero || 0);
-      mesaNum = raw >= 1000 ? raw % 1000 : raw;
-    } else if (mesaNum >= 1000) {
-      mesaNum = mesaNum % 1000;
-    }
+    const fichaId = Number(body.fichaId || body.aplicacaoId || body.id || (Array.isArray(body.fichaIds) ? body.fichaIds[0] : 0));
+    const mesaNum = normalizarNumeroMesaVisual(body.mesaNumero ?? body.mesa_numero ?? body.mesa);
+    if (!mesaNum) throw new Error('Número da mesa inválido para alocação.');
+
     const assento = body.assento ? Number(body.assento) : null;
-    const { data: base } = await supabase.from('vw_fichas_operacao').select('*').eq('id', fichaId).single();
-    const idsGrupo = await buscarMesmaEmpresaNaTurma(base);
+    const { data: base, error: errBase } = await supabase
+      .from('fichas')
+      .select('id, turma_id, empresa, cnpj, cpf_cnpj, entrevistador_id')
+      .eq('id', fichaId)
+      .single();
+    if (errBase) throw new Error(errBase.message);
+
+    // Se o frontend enviou a lista exata de socios selecionados (ex: divisao equilibrada), respeita ela; senao aloca o grupo inteiro
+    const idsAlvo = Array.isArray(body.fichaIds) && body.fichaIds.length > 0
+      ? body.fichaIds.map(Number)
+      : await buscarMesmaEmpresaNaTurma(base);
 
     const { data, error } = await supabase
       .from('fichas')
@@ -766,8 +756,9 @@ async function rotearSupabase(method, endpoint, body) {
         entrevistador_id: body.entrevistadorId ? Number(body.entrevistadorId) : base.entrevistador_id,
         updated_at: new Date().toISOString()
       })
-      .in('id', idsGrupo)
-      .select();
+      .in('id', idsAlvo)
+      .select('id, mesa_alocada, assento_alocado, etapa_funil');
+
     if (error) throw new Error(error.message);
     return { sucesso: true, fichas: data };
   }
