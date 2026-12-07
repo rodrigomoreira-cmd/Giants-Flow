@@ -81,12 +81,24 @@ async function buscarMesmaEmpresaNaTurma(fichaBase) {
 // Consulta projetada na view leve vw_fichas_operacao (Egress mínimo: sem Base64)
 const inFlightFichasTurma = new Map();
 
-async function buscarTodasFichasPorTurma(turmaId) {
-  const chave = String(turmaId || 'all');
+function resolverTurmaAtivaFallback(turmaId) {
+  if (turmaId && Number(turmaId) > 0) return Number(turmaId);
+  if (typeof localStorage !== 'undefined') {
+    const salva = Number(localStorage.getItem('turma_ativa_id') || 0);
+    if (salva > 0) return salva;
+  }
+  return 0;
+}
+
+async function buscarTodasFichasPorTurma(turmaId, permitirGlobal = false) {
+  const tIdResolvido = permitirGlobal ? Number(turmaId || 0) : resolverTurmaAtivaFallback(turmaId);
+  if (!permitirGlobal && !tIdResolvido) return [];
+
+  const chave = permitirGlobal && !tIdResolvido ? 'all' : String(tIdResolvido);
   if (inFlightFichasTurma.has(chave)) {
     return inFlightFichasTurma.get(chave);
   }
-  const promessa = _buscarTodasFichasPorTurmaInterno(turmaId).finally(() => {
+  const promessa = _buscarTodasFichasPorTurmaInterno(tIdResolvido || null).finally(() => {
     inFlightFichasTurma.delete(chave);
   });
   inFlightFichasTurma.set(chave, promessa);
@@ -138,7 +150,9 @@ async function listarTurmasComContagem(forceRefresh = false) {
   );
 }
 
-async function listarPropostasFinanceiro(turmaId) {
+async function listarPropostasFinanceiro(turmaIdRaw) {
+  const turmaId = resolverTurmaAtivaFallback(turmaIdRaw);
+  if (!turmaId) return [];
   let qFichas = supabase
     .from('vw_fichas_operacao')
     .select('*')
@@ -689,16 +703,8 @@ async function rotearSupabase(method, endpoint, body) {
   }
   if (method === 'DELETE' && /^\/mesas\/\d+$/.test(path)) {
     const id = Number(path.split('/')[2]);
-    const { data: mesa } = await supabase.from('mesas').select('*').eq('id', id).maybeSingle();
-    if (mesa) {
-      const numRaw = Number(mesa.numero);
-      const numVisual = numRaw >= 1000 ? numRaw % 1000 : numRaw;
-      const turmaMesa = numRaw >= 1000 ? Math.floor(numRaw / 1000) : null;
-      let qLib = supabase.from('fichas').update({ mesa_alocada: null, assento_alocado: null }).in('mesa_alocada', [numRaw, numVisual]);
-      if (turmaMesa) qLib = qLib.eq('turma_id', turmaMesa);
-      await qLib;
-      await supabase.from('mesas').delete().eq('id', mesa.id);
-    }
+    const { error } = await supabase.from('mesas').delete().eq('id', id);
+    if (error) throw new Error(error.message);
     return { ok: true };
   }
   if (method === 'POST' && path === '/mesas/zerar') {
