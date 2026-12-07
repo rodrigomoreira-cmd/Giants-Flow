@@ -1059,7 +1059,7 @@ async function rotearSupabase(method, endpoint, body) {
     // Retira propostas anteriores da fila ativa de aprovacao enquanto a ficha esta reaberta
     await supabase
       .from('propostas')
-      .update({ status: 'reaberta' })
+      .delete()
       .in('aplicacao_id', idsGrupo);
 
     await registrarAuditoriaSb({
