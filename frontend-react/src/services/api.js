@@ -181,6 +181,7 @@ async function listarPropostasFinanceiro(turmaIdRaw) {
   const prodPorId = new Map((produtos || []).map((pr) => [pr.id, pr]));
 
   const elegiveis = (fichas || []).filter((f) => {
+    if (!f.ficha_fechada) return false;
     const p = propPorFicha.get(f.id);
     return (
       f.dados_proposta_leve !== null ||
@@ -1048,6 +1049,10 @@ async function rotearSupabase(method, endpoint, body) {
         etapa_funil: 'em_entrevista',
         status_aprovacao: null,
         aprovacao_comercial_status: 'NAO_EXIGIDA',
+        analise_credito_status: null,
+        status_serasa_codigo: null,
+        status_serasa_texto: null,
+        parecer_financeiro: null,
         reaberta_em: new Date().toISOString(),
         motivo_reabertura: body.motivo || 'Reaberta para nova tratativa',
         updated_at: new Date().toISOString()
