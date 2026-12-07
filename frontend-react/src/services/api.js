@@ -363,7 +363,7 @@ async function rotearSupabase(method, endpoint, body) {
 
     const mesasEnriquecidas = (mesas || []).map((m) => ({
       ...m,
-      ocupantes: ocupacaoPorMesa.get(Number(m.numero)) || []
+      ocupantes: ocupacaoPorMesa.get(Number(m.numero)) || ocupacaoPorMesa.get(Number(m.id)) || []
     }));
 
     return {
