@@ -659,6 +659,38 @@ async function rotearSupabase(method, endpoint, body) {
     }
     return { ok: true };
   }
+  if (method === 'POST' && path === '/mesas/zerar') {
+    const turmaId = Number(body.turmaId || localStorage.getItem('turma_ativa_id') || 0);
+    if (!turmaId) throw new Error('Turma não informada para zerar mesas.');
+    const baseTurma = turmaId * 1000;
+
+    // 1. Remove todas as mesas da turma (e eventuais mesas globais legadas < 1000)
+    await supabase.from('mesas').delete().gte('numero', baseTurma).lt('numero', baseTurma + 1000);
+    await supabase.from('mesas').delete().lt('numero', 1000);
+
+    // 2. Desvincula mesa_alocada e assento_alocado de todas as fichas dessa turma (mantendo clientes e almoço intactos)
+    const { data: atualizadas, error } = await supabase
+      .from('fichas')
+      .update({
+        mesa_alocada: null,
+        assento_alocado: null,
+        updated_at: new Date().toISOString()
+      })
+      .eq('turma_id', turmaId)
+      .not('mesa_alocada', 'is', null)
+      .select('id');
+
+    if (error) throw new Error(error.message);
+
+    await registrarAuditoriaSb({
+      turma_id: turmaId,
+      acao: 'ZERAR_MESAS_TURMA',
+      detalhes: `Salão zerado e ${atualizadas?.length || 0} participante(s) desvinculado(s) das mesas`
+    });
+
+    return { ok: true, desvinculados: atualizadas?.length || 0 };
+  }
+
   if (method === 'POST' && path === '/mesas/liberar-giants') {
     const turmaId = Number(body.turmaId);
     const { data, error } = await supabase
