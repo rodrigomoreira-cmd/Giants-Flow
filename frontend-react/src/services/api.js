@@ -555,8 +555,9 @@ async function rotearSupabase(method, endpoint, body) {
 
   // ================= MESAS E ENTREVISTAS =================
   if (method === 'POST' && path === '/mesas') {
-    const tId = Number(body.turmaId || body.turma_id || 0);
+    const tId = Number(body.turmaId || body.turma_id || localStorage.getItem('turma_ativa_id') || 0);
     const baseTurma = tId > 0 ? tId * 1000 : 0;
+
     let queryMesas = supabase.from('mesas').select('numero').order('numero', { ascending: true });
     if (tId > 0) {
       queryMesas = queryMesas.gte('numero', baseTurma).lt('numero', baseTurma + 1000);
@@ -564,23 +565,36 @@ async function rotearSupabase(method, endpoint, body) {
       queryMesas = queryMesas.lt('numero', 1000);
     }
     const { data: existentes } = await queryMesas;
-    const usados = new Set((existentes || []).map((r) => (Number(r.numero) >= 1000 ? Number(r.numero) % 1000 : Number(r.numero))));
+    const usados = new Set(
+      (existentes || []).map((r) => (Number(r.numero) >= 1000 ? Number(r.numero) % 1000 : Number(r.numero)))
+    );
+
     let proxVisual = 1;
     while (usados.has(proxVisual)) proxVisual += 1;
 
-    const numeroDb = baseTurma + proxVisual;
-    const { data, error } = await supabase
-      .from('mesas')
-      .insert({
-        numero: numeroDb,
-        capacidade_total: Number(body.capacidade_total || 5),
-        tem_entrevistador: false,
-        entrevistadores_ids: []
-      })
-      .select()
-      .single();
-    if (error) throw new Error(error.message);
-    return { ...data, numero: proxVisual };
+    for (let tentativa = 0; tentativa < 20; tentativa += 1) {
+      const numeroDb = baseTurma + proxVisual;
+      const { data, error } = await supabase
+        .from('mesas')
+        .insert({
+          numero: numeroDb,
+          capacidade_total: Number(body.capacidade_total || 5),
+          tem_entrevistador: false,
+          entrevistadores_ids: []
+        })
+        .select()
+        .single();
+
+      if (!error && data) {
+        return { ...data, numero: proxVisual };
+      }
+      if (error && (error.code === '23505' || String(error.message).includes('duplicate'))) {
+        proxVisual += 1;
+        continue;
+      }
+      throw new Error(error?.message || 'Erro ao criar mesa.');
+    }
+    throw new Error('Não foi possível encontrar um número livre para a mesa.');
   }
   if (method === 'PATCH' && /^\/mesas\/\d+$/.test(path)) {
     const id = Number(path.split('/')[2]);
