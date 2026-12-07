@@ -1655,7 +1655,23 @@ export default function Lunch() {
 
                   const isMesaFocada = mesaFocadaId === mesa.id;
 
+                  const assentosConsultores =
+                    escaladosMesa.length > 0
+                      ? escaladosMesa.map((ent, idxEnt) => ({
+                          tipo: 'consultor',
+                          id: `consultor-${mesa.id}-${ent.id || idxEnt}`,
+                          nome: ent.nome || 'Consultor',
+                          nomeCracha: (ent.nome || 'Consultor').split(' ')[0]
+                        }))
+                      : Array.from({ length: entrevistadorOcupa }).map((_, idxEnt) => ({
+                          tipo: 'consultor',
+                          id: `consultor-${mesa.id}-${idxEnt}`,
+                          nome: mesa.entrevistadorNome || 'Consultor',
+                          nomeCracha: (mesa.entrevistadorNome || 'Consultor').split(' ')[0]
+                        }));
+
                   const assentosAoRedor = [
+                    ...assentosConsultores,
                     ...mesa.ocupantesLista.map((c) => ({ tipo: 'cliente', ...c })),
                     ...Array.from({ length: assentosLivresQtd }).map((_, i) => ({ tipo: 'livre', id: `livre-${mesa.id}-${i}`, mesaId: mesa.id }))
                   ];
@@ -1909,6 +1925,50 @@ export default function Lunch() {
                               </div>
 
                               <span style={{ fontSize: '0.7rem', fontWeight: '700', color: '#334155', marginTop: '0.2rem', whiteSpace: 'nowrap' }}>
+                                {assento.nomeCracha}
+                              </span>
+                            </div>
+                          );
+                        }
+
+                        if (assento.tipo === 'consultor') {
+                          return (
+                            <div
+                              key={assento.id}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setModalMesaAberta(mesa);
+                              }}
+                              title={`Consultor na mesa: ${assento.nome} (Clique para gerenciar)`}
+                              style={{
+                                position: 'absolute',
+                                transform: `translate(${x}px, ${y}px)`,
+                                display: 'flex',
+                                flexDirection: 'column',
+                                alignItems: 'center',
+                                cursor: 'pointer',
+                                zIndex: 8
+                              }}
+                            >
+                              <div
+                                style={{
+                                  width: '32px',
+                                  height: '32px',
+                                  borderRadius: '50%',
+                                  background: '#0f172a',
+                                  border: '2px solid #fff',
+                                  boxShadow: '0 2px 6px rgba(15,23,42,0.28)',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  color: '#fff'
+                                }}
+                              >
+                                <span className="material-symbols-outlined" style={{ fontSize: '0.95rem' }}>
+                                  support_agent
+                                </span>
+                              </div>
+                              <span style={{ fontSize: '0.68rem', fontWeight: '800', color: '#0f172a', marginTop: '0.2rem', whiteSpace: 'nowrap' }}>
                                 {assento.nomeCracha}
                               </span>
                             </div>
