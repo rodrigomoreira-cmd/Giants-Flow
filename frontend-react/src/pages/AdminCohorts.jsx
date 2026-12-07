@@ -4,6 +4,7 @@ import { api } from '../services/api';
 import { useTurma } from '../context/TurmaContext';
 import { alertaSistema, confirmarSistema } from '../context/ModalContext';
 import { interpretarBaseImportacao } from '../domain/importador-base';
+import * as XLSX from 'xlsx';
 
 const fmtBRL = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const fmtNum = (v) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 0 });
@@ -424,9 +425,25 @@ export default function AdminCohorts() {
   const lerArquivoBase = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const txt = await file.text();
-    setTextoBaseImportacao(txt);
+    const nome = file.name.toLowerCase();
+
+    if (nome.endsWith('.xlsx') || nome.endsWith('.xls')) {
+      const buffer = await file.arrayBuffer();
+      const wb = XLSX.read(buffer, { type: 'array' });
+      const primeiraAba = wb.SheetNames[0];
+      const csvGerado = XLSX.utils.sheet_to_csv(wb.Sheets[primeiraAba], { FS: ';' });
+      setTextoBaseImportacao(csvGerado);
+    } else {
+      const buffer = await file.arrayBuffer();
+      let txt = new TextDecoder('utf-8').decode(buffer);
+      if (txt.includes('\uFFFD')) {
+        txt = new TextDecoder('iso-8859-1').decode(buffer);
+      }
+      setTextoBaseImportacao(txt);
+    }
+
     setResultadoImportacao(null);
+    e.target.value = '';
   };
 
   const confirmarImportacaoBase = async () => {
@@ -967,8 +984,8 @@ export default function AdminCohorts() {
                     cursor: 'pointer'
                   }}
                 >
-                  Selecionar Arquivo (.csv / .tsv)
-                  <input type="file" accept=".csv,.tsv,.txt" onChange={lerArquivoBase} style={{ display: 'none' }} />
+                  Selecionar Planilha (.xlsx / .csv)
+                  <input type="file" accept=".xlsx,.xls,.csv,.tsv,.txt" onChange={lerArquivoBase} style={{ display: 'none' }} />
                 </label>
               </div>
             </div>

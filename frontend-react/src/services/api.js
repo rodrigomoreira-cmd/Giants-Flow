@@ -378,30 +378,72 @@ async function rotearSupabase(method, endpoint, body) {
         Boolean(interpretado.isEventoExternoEduzz);
 
       if (usarTabelaEventosExternos) {
-        const loteExterno = itens.map((item, idx) => ({
-          turma_id: turmaId,
-          participante_nome: item.nome_participante,
-          participante_email: item.email,
-          participante_telefone: item.whatsapp || item.telefone,
-          participante_documento: item.cpf_cnpj || item.cnpj || item.cpf,
-          empresa: item.empresa,
-          numero_ingresso: item.numero_ingresso || item.inscricao_externa_id || `EXT-${turmaId}-${idx + 1}`,
-          status_ingresso: item.status_ingresso || 'Ativo',
-          tipo_ingresso: item.tipo_ingresso,
-          comprador_nome: item.comprador_nome,
-          marcadores: item.marcadores,
-          checkin_realizado: Boolean(item.checkin_realizado),
-          checkin_em: item.checkin_realizado ? new Date().toISOString() : null,
-          updated_at: new Date().toISOString()
-        }));
+        const { data: existentesExt } = await supabase
+          .from('eventos_externos_participantes')
+          .select('id, chave_unica, checkin_realizado, checkin_em')
+          .eq('turma_id', turmaId);
 
+        const mapaExistentes = new Map(
+          (existentesExt || []).map((r) => [String(r.chave_unica || ''), r])
+        );
+
+        const mapaLote = new Map();
+        let inseridosCount = 0;
+        let atualizadosCount = 0;
+
+        itens.forEach((item, idx) => {
+          const numIngresso = String(item.numero_ingresso || item.inscricao_externa_id || '').trim();
+          const emailNorm = String(item.email || '').trim().toLowerCase();
+          const docNorm = String(item.cpf_cnpj || item.cnpj || item.cpf || '').replace(/\D+/g, '');
+          const nomeNorm = String(item.nome_participante || '').trim().toLowerCase();
+
+          const chaveUnica =
+            numIngresso ||
+            emailNorm ||
+            docNorm ||
+            (nomeNorm ? `nome:${nomeNorm}` : `EXT-${turmaId}-${idx + 1}`);
+
+          const jaExiste = mapaExistentes.get(chaveUnica);
+          if (!mapaLote.has(chaveUnica)) {
+            if (jaExiste) atualizadosCount += 1;
+            else inseridosCount += 1;
+          }
+
+          const checkinFinal = Boolean(jaExiste?.checkin_realizado) || Boolean(item.checkin_realizado);
+          const checkinEmFinal = jaExiste?.checkin_realizado
+            ? jaExiste.checkin_em
+            : item.checkin_realizado
+            ? new Date().toISOString()
+            : null;
+
+          mapaLote.set(chaveUnica, {
+            turma_id: turmaId,
+            chave_unica: chaveUnica,
+            participante_nome: item.nome_participante,
+            participante_email: emailNorm || null,
+            participante_telefone: item.whatsapp || item.telefone || null,
+            participante_documento: docNorm || null,
+            empresa: item.empresa,
+            numero_ingresso: numIngresso || null,
+            status_ingresso: item.status_ingresso || 'Ativo',
+            tipo_ingresso: item.tipo_ingresso || null,
+            comprador_nome: item.comprador_nome || null,
+            marcadores: item.marcadores || null,
+            checkin_realizado: checkinFinal,
+            checkin_em: checkinEmFinal,
+            updated_at: new Date().toISOString()
+          });
+        });
+
+        const loteExterno = Array.from(mapaLote.values());
         const chunkExt = 200;
         let processadosExt = 0;
+
         for (let i = 0; i < loteExterno.length; i += chunkExt) {
           const slice = loteExterno.slice(i, i + chunkExt);
           const { data: upserted, error: errExt } = await supabase
             .from('eventos_externos_participantes')
-            .upsert(slice, { onConflict: 'turma_id,numero_ingresso' })
+            .upsert(slice, { onConflict: 'turma_id,chave_unica' })
             .select('id');
           if (errExt) throw new Error(errExt.message);
           processadosExt += (upserted || []).length;
@@ -410,7 +452,7 @@ async function rotearSupabase(method, endpoint, body) {
         await registrarAuditoriaSb({
           turmaId,
           acao: 'IMPORTAR_EVENTO_EXTERNO_EDUZZ',
-          detalhes: `Carga Eduzz/Blinket na turma #${turmaId}: ${processadosExt} participante(s) sincronizado(s) com mesas e fichas.`
+          detalhes: `Carga Eduzz/Blinket na turma #${turmaId}: ${inseridosCount} novo(s), ${atualizadosCount} atualizado(s) sem duplicar.`
         });
 
         await supabase.from('sync_health_status').upsert({
@@ -432,8 +474,7 @@ async function rotearSupabase(method, endpoint, body) {
         return {
           ok: true,
           modo: 'EXTERNO_EDUZZ',
-          inseridos: processadosExt,
-          atualizados: 0,
+          inseridos: inseridosCount, atualizados: atualizadosCount,
           totalProcessados: itens.length,
           empresasUnicas: interpretado.resumo.empresasUnicas,
           sociosAgrupados: interpretado.resumo.sociosAgrupados
@@ -623,8 +664,15 @@ async function rotearSupabase(method, endpoint, body) {
     const { data, error } = await supabase.functions.invoke('listar-eventos-eduzz', {
       body: {}
     });
-    if (error) throw new Error(error.message || 'Falha ao chamar função listar-eventos-eduzz.');
-    if (data?.error) throw new Error(data.error);
+    if (error) {
+      let detalhe = error.message || 'Falha ao chamar função listar-eventos-eduzz.';
+      try {
+        const ctxBody = await error.context?.json?.();
+        if (ctxBody?.error) detalhe = ctxBody.error;
+      } catch {}
+      throw new Error(detalhe);
+    }
+    if (data?.ok === false || data?.error) throw new Error(data?.error || 'Erro desconhecido na Eduzz.');
     return data;
   }
 
