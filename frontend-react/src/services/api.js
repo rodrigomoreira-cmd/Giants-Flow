@@ -721,12 +721,37 @@ async function rotearSupabase(method, endpoint, body) {
     return comp;
   }
   if (method === 'POST' && path === '/propostas') {
-    const aplicacaoId = Number(body.aplicacaoId || body.aplicacao_id || body.fichaId);
-    const { data: base, error: errB } = await supabase.from('vw_fichas_operacao').select('*').eq('id', aplicacaoId).single();
+    const fichaId = Number(body.aplicacaoId || body.aplicacao_id || body.fichaId);
+    const { data: base, error: errB } = await supabase.from('vw_fichas_operacao').select('*').eq('id', fichaId).single();
     if (errB) throw new Error(errB.message);
 
+    let aplicacaoId = Number(base.aplicacao_id || fichaId);
     const calc = calcularResumoProposta(body);
     const turmaId = Number(body.turmaId || body.turma_id || base.turma_id || 1491);
+
+    // Garante integridade caso propostas_aplicacao_id_fkey aponte para public.aplicacoes
+    const { data: appExistente } = await supabase
+      .from('aplicacoes')
+      .select('id')
+      .eq('id', aplicacaoId)
+      .maybeSingle();
+
+    if (!appExistente) {
+      const { data: appCriada } = await supabase
+        .from('aplicacoes')
+        .upsert(
+          {
+            id: aplicacaoId,
+            turma_id: turmaId,
+            cliente_id: base.cliente_id || null,
+            empresa_id: base.empresa_id || null
+          },
+          { onConflict: 'id' }
+        )
+        .select('id')
+        .maybeSingle();
+      if (appCriada?.id) aplicacaoId = Number(appCriada.id);
+    }
 
     const { data: propSalva, error: errP } = await supabase
       .from('propostas')
