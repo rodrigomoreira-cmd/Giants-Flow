@@ -737,19 +737,23 @@ async function rotearSupabase(method, endpoint, body) {
       .maybeSingle();
 
     if (!appExistente) {
-      const { data: appCriada } = await supabase
+      const { data: appCriada, error: errApp } = await supabase
         .from('aplicacoes')
         .upsert(
           {
             id: aplicacaoId,
             turma_id: turmaId,
-            cliente_id: base.cliente_id || null,
-            empresa_id: base.empresa_id || null
+            nome_completo: String(base.nome || base.cliente_nome || 'Participante').slice(0, 150),
+            nome_cracha: String(base.nome_cracha || (base.nome || 'Participante').split(' ')[0]).slice(0, 80),
+            empresa: String(base.empresa || 'Empresa').slice(0, 150),
+            cnpj: base.cnpj || base.cpf_cnpj || null,
+            telefone: String(base.telefone || '00000000000').slice(0, 25)
           },
           { onConflict: 'id' }
         )
         .select('id')
-        .maybeSingle();
+        .single();
+      if (errApp) throw new Error(`Falha ao sincronizar ficha em aplicacoes: ${errApp.message}`);
       if (appCriada?.id) aplicacaoId = Number(appCriada.id);
     }
 
