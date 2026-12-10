@@ -35,7 +35,20 @@ export default function AdminCohorts() {
   const [turmas, setTurmas] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [busca, setBusca] = useState('');
+  const [filtroOrigem, setFiltroOrigem] = useState('INTERNOS'); // INTERNOS | EXTERNOS | TODOS
   const [filtroStatus, setFiltroStatus] = useState('TODAS'); // ATIVAS | TODAS | ENCERRADAS
+
+  const ehEventoExterno = (t) => {
+    const tipo = String(t?.tipo_evento || '').trim().toLowerCase();
+    const origem = String(t?.origem_externa || '').trim().toLowerCase();
+    return (
+      tipo.includes('externo') ||
+      tipo.includes('eduzz') ||
+      tipo.includes('blinket') ||
+      origem.includes('blinket') ||
+      origem.includes('eduzz')
+    );
+  };
   const [turmaOperacionalId, setTurmaOperacionalId] = useState(() => String(localStorage.getItem('turma_ativa_id') || '1491'));
 
   // Modal de Importacao Inteligente de Base (Excel / Colar Tabela / CSV)
@@ -203,8 +216,24 @@ export default function AdminCohorts() {
     }
   };
 
+  const contadoresOrigem = useMemo(() => {
+    let internos = 0;
+    let externos = 0;
+    for (const t of turmas) {
+      if (ehEventoExterno(t)) externos += 1;
+      else internos += 1;
+    }
+    return { internos, externos, todos: turmas.length };
+  }, [turmas]);
+
+  const turmasPorOrigem = useMemo(() => {
+    if (filtroOrigem === 'INTERNOS') return turmas.filter((t) => !ehEventoExterno(t));
+    if (filtroOrigem === 'EXTERNOS') return turmas.filter((t) => ehEventoExterno(t));
+    return turmas;
+  }, [turmas, filtroOrigem]);
+
   const resumoGeral = useMemo(() => {
-    return turmas.reduce(
+    return turmasPorOrigem.reduce(
       (acc, t) => ({
         total: acc.total + 1,
         ativas: acc.ativas + (t.ativa ? 1 : 0),
@@ -213,7 +242,7 @@ export default function AdminCohorts() {
       }),
       { total: 0, ativas: 0, alunos: 0, competencia: 0 }
     );
-  }, [turmas]);
+  }, [turmasPorOrigem]);
 
   const previaImportacao = useMemo(
     () => interpretarBaseImportacao(textoBaseImportacao),
@@ -466,7 +495,7 @@ export default function AdminCohorts() {
 
   const turmasFiltradas = useMemo(() => {
     const q = busca.trim().toLowerCase();
-    return turmas.filter((t) => {
+    return turmasPorOrigem.filter((t) => {
       if (filtroStatus === 'ATIVAS' && !t.ativa) return false;
       if (filtroStatus === 'ENCERRADAS' && t.ativa) return false;
       if (!q) return true;
@@ -476,7 +505,7 @@ export default function AdminCohorts() {
         String(t.nome || '').toLowerCase().includes(q)
       );
     });
-  }, [turmas, busca, filtroStatus]);
+  }, [turmasPorOrigem, busca, filtroStatus]);
 
   return (
     <div style={{ padding: '1.75rem 2rem', width: '100%', maxWidth: '1480px', margin: '0 auto', boxSizing: 'border-box' }}>
@@ -586,7 +615,7 @@ export default function AdminCohorts() {
 
         <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '1rem 1.2rem' }}>
           <div style={{ fontSize: '0.72rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>
-            Total de Alunos (Todas as Turmas)
+            Total de Alunos ({filtroOrigem === 'INTERNOS' ? 'Internos' : filtroOrigem === 'EXTERNOS' ? 'Externos' : 'Todas as Turmas'})
           </div>
           <div style={{ fontSize: '1.65rem', fontWeight: '900', color: '#0f172a', marginTop: '0.25rem' }}>
             {fmtNum(resumoGeral.alunos)}
@@ -609,6 +638,37 @@ export default function AdminCohorts() {
         </div>
       </div>
 
+      {/* ABAS DE SEPARAÇÃO: EVENTOS INTERNOS VS EXTERNOS */}
+      <div style={{ display: 'flex', gap: '0.6rem', marginBottom: '0.9rem', flexWrap: 'wrap' }}>
+        {[
+          { id: 'INTERNOS', label: `Eventos Internos (${contadoresOrigem.internos})`, cor: '#ff5722', bgAtivo: '#fff7ed' },
+          { id: 'EXTERNOS', label: `Eventos Externos • Eduzz / Blinket (${contadoresOrigem.externos})`, cor: '#6d28d9', bgAtivo: '#f5f3ff' },
+          { id: 'TODOS', label: `Todos os Eventos (${contadoresOrigem.todos})`, cor: '#0f172a', bgAtivo: '#f1f5f9' }
+        ].map((cat) => {
+          const ativo = filtroOrigem === cat.id;
+          return (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => setFiltroOrigem(cat.id)}
+              style={{
+                padding: '0.62rem 1.1rem',
+                borderRadius: '10px',
+                border: ativo ? `2px solid ${cat.cor}` : '1px solid #cbd5e1',
+                background: ativo ? cat.bgAtivo : '#ffffff',
+                color: ativo ? cat.cor : '#475569',
+                fontWeight: '800',
+                fontSize: '0.85rem',
+                cursor: 'pointer',
+                boxShadow: ativo ? '0 2px 6px rgba(15,23,42,0.06)' : 'none'
+              }}
+            >
+              {cat.label}
+            </button>
+          );
+        })}
+      </div>
+
       {/* BARRA DE BUSCA E FILTRO */}
       <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '0.9rem 1.15rem', marginBottom: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
         <div style={{ position: 'relative', flex: '1 1 280px' }}>
@@ -624,9 +684,9 @@ export default function AdminCohorts() {
 
         <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
           {[
-            { id: 'TODAS', label: `Todas (${turmas.length})` },
+            { id: 'TODAS', label: `Todas (${turmasPorOrigem.length})` },
             { id: 'ATIVAS', label: `Ativas (${resumoGeral.ativas})` },
-            { id: 'ENCERRADAS', label: `Inativas / Encerradas (${turmas.length - resumoGeral.ativas})` }
+            { id: 'ENCERRADAS', label: `Inativas / Encerradas (${turmasPorOrigem.length - resumoGeral.ativas})` }
           ].map((tab) => (
             <button
               key={tab.id}
@@ -695,9 +755,19 @@ export default function AdminCohorts() {
                           {t.codigo}
                         </span>
                       )}
-                      {t.tipo_evento === 'EXTERNO_EDUZZ' && (
-                        <span style={{ fontSize: '0.68rem', fontWeight: '800', color: '#1d4ed8', background: '#dbeafe', border: '1px solid #93c5fd', padding: '0.2rem 0.55rem', borderRadius: '6px' }}>
-                          EDUZZ • EXTERNO
+                      {ehEventoExterno(t) && (
+                        <span
+                          style={{
+                            fontSize: '0.68rem',
+                            fontWeight: '800',
+                            color: String(t.origem_externa || '').toLowerCase() === 'blinket' ? '#6d28d9' : '#1d4ed8',
+                            background: String(t.origem_externa || '').toLowerCase() === 'blinket' ? '#f3e8ff' : '#dbeafe',
+                            border: String(t.origem_externa || '').toLowerCase() === 'blinket' ? '1px solid #d8b4fe' : '1px solid #93c5fd',
+                            padding: '0.2rem 0.55rem',
+                            borderRadius: '6px'
+                          }}
+                        >
+                          {String(t.origem_externa || '').toLowerCase() === 'blinket' ? 'BLINKET • EXTERNO' : 'EDUZZ • EXTERNO'}
                         </span>
                       )}
                       {isOperacionalAtual && (
@@ -1486,3 +1556,4 @@ export default function AdminCohorts() {
     </div>
   );
 }
+
