@@ -36,7 +36,21 @@ export default function AdminCohorts() {
   const [carregando, setCarregando] = useState(true);
   const [busca, setBusca] = useState('');
   const [filtroOrigem, setFiltroOrigem] = useState('INTERNOS'); // INTERNOS | EXTERNOS | TODOS
+  const [abaPrincipal, setAbaPrincipal] = useState('EVENTOS'); // EVENTOS | ENTRADA
   const [filtroStatus, setFiltroStatus] = useState('TODAS'); // ATIVAS | TODAS | ENCERRADAS
+
+  const ehEventoEntrada = (t) => {
+    const tipo = String(t?.tipo_evento || '').trim().toLowerCase();
+    const origem = String(t?.origem_externa || '').trim().toLowerCase();
+    return (
+      tipo.includes('externo') ||
+      tipo.includes('eduzz') ||
+      tipo.includes('blinket') ||
+      tipo.includes('entrada') ||
+      origem.includes('blinket') ||
+      origem.includes('eduzz')
+    );
+  };
 
   const ehEventoExterno = (t) => {
     const tipo = String(t?.tipo_evento || '').trim().toLowerCase();
@@ -664,6 +678,41 @@ export default function AdminCohorts() {
               }}
             >
               {cat.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* ABAS PRINCIPAIS: EVENTOS VS EVENTOS DE ENTRADA */}
+      <div style={{ display: 'flex', gap: '0.5rem', borderBottom: '2px solid #e2e8f0', marginBottom: '1.1rem' }}>
+        {[
+          { id: 'EVENTOS', label: `Eventos (${totaisAbas.eventos})`, cor: '#ff5722', icon: 'event' },
+          { id: 'ENTRADA', label: `Eventos de Entrada (${totaisAbas.entrada})`, cor: '#6d28d9', icon: 'confirmation_number' }
+        ].map((aba) => {
+          const ativa = abaPrincipal === aba.id;
+          return (
+            <button
+              key={aba.id}
+              type="button"
+              onClick={() => setAbaPrincipal(aba.id)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.45rem',
+                padding: '0.72rem 1.25rem',
+                border: 'none',
+                borderBottom: ativa ? `3px solid ${aba.cor}` : '3px solid transparent',
+                marginBottom: '-2px',
+                background: ativa ? '#ffffff' : 'transparent',
+                color: ativa ? aba.cor : '#64748b',
+                fontWeight: '800',
+                fontSize: '0.9rem',
+                cursor: 'pointer',
+                borderRadius: '8px 8px 0 0'
+              }}
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: '1.1rem' }}>{aba.icon}</span>
+              {aba.label}
             </button>
           );
         })}
@@ -1556,4 +1605,5 @@ export default function AdminCohorts() {
     </div>
   );
 }
+
 
