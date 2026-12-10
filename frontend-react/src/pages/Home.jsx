@@ -1,3 +1,4 @@
+import { useRealtimeListener } from '../hooks/useRealtimeListener';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
@@ -1132,7 +1133,9 @@ export default function Home() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', maxHeight: '380px', overflowY: 'auto' }}>
               {feedAoVivo.slice(0, 12).map((ev) => {
                 const info = formatarEventoAoVivo(ev);
-                return (
+              
+  useRealtimeListener(['fichas', 'propostas', 'mesas', 'turmas'], () => carregarCockpit(true));
+  return (
                   <div
                     key={ev.id}
                     onClick={() => navigate(isFinanceiro && (info.rota === '/lunch' || info.rota.startsWith('/interviews')) ? '/companies' : info.rota)}

@@ -1,3 +1,4 @@
+import { useRealtimeListener } from '../hooks/useRealtimeListener';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
@@ -51,9 +52,9 @@ export default function CashbackCompanies() {
   const [filtroTipo, setFiltroTipo] = useState('todos'); // todos | com_cashback | almoco | upgrade | abatido | cortesia
   const [detalheHistorico, setDetalheHistorico] = useState(null);
 
-  const carregarDados = useCallback(async () => {
+  const carregarDados = useCallback(async (silencioso = false) => {
     try {
-      setCarregando(true);
+      if (!silencioso) setCarregando(true);
       setErro('');
       const tId = turmaSelecionada || localStorage.getItem('turma_ativa_id') || '1491';
       const [cliRes, propRes] = await Promise.all([
@@ -580,7 +581,9 @@ export default function CashbackCompanies() {
                       const labelResumo = itens.length > 1
                         ? `${itens.length} produtos elegíveis`
                         : itens[0];
-                      return (
+                    
+  useRealtimeListener(['fichas', 'propostas'], () => carregarDados(true));
+  return (
                         <button
                           type="button"
                           onClick={() => setDetalheHistorico({ empresa: e.empresa, cnpj: e.cnpj, valor: e.cashbackUpgrade, itens })}

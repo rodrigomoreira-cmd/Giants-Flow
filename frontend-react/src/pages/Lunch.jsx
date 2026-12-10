@@ -1,3 +1,4 @@
+import { useRealtimeListener } from '../hooks/useRealtimeListener';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { api } from '../services/api';
@@ -92,9 +93,9 @@ export default function Lunch() {
   const [modalMesaAberta, setModalMesaAberta] = useState(null);
   const [buscaEntrevistadorModal, setBuscaEntrevistadorModal] = useState('');
 
-  const carregarDados = async () => {
+  const carregarDados = async (silencioso = false) => {
     try {
-      setCarregando(true);
+      if (!silencioso) setCarregando(true);
       setErro('');
 
       const tIdAtiva = turmaSelecionada || localStorage.getItem('turma_ativa_id') || '1491';
@@ -2116,7 +2117,9 @@ export default function Lunch() {
                     .filter((m) => m.id !== modalMesaAberta.id && (m.entrevistadores_ids || []).includes(ent.id))
                     .map((m) => `Mesa ${m.numero}`);
 
-                  return (
+                
+  useRealtimeListener(['mesas', 'fichas'], () => carregarDados(true));
+  return (
                     <div
                       key={ent.id}
                       onClick={() => alternarEntrevistadorMesa(modalMesaAberta.id, ent.id)}

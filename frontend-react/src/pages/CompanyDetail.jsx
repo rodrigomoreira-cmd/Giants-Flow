@@ -1,3 +1,4 @@
+import { useRealtimeListener } from '../hooks/useRealtimeListener';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
@@ -23,9 +24,9 @@ export default function CompanyDetail() {
   const usuario = sessao?.usuario || {};
   const isFinanceiro = (usuario.papel || '').toUpperCase() === 'FINANCEIRO' || (usuario.papel || '').toUpperCase() === 'ADMIN';
 
-  const carregarEmpresa = async () => {
+  const carregarEmpresa = async (silencioso = false) => {
     try {
-      setCarregando(true);
+      if (!silencioso) setCarregando(true);
       setErro('');
       // Obtém o catálogo de clientes/empresas da turma ativa para localizar o registro
       const dados = await api.get(`/clientes?turmaId=${turmaSelecionada || localStorage.getItem('turma_ativa_id') || '1491'}`);
@@ -105,6 +106,8 @@ export default function CompanyDetail() {
     return <div style={{ padding: '2.5rem', color: '#64748b' }}>Carregando cadastro da empresa #{id}...</div>;
   }
 
+
+  useRealtimeListener(['fichas', 'propostas'], () => carregarEmpresa(true));
   return (
     <div style={{ padding: '2rem', width: '100%', boxSizing: 'border-box' }}>
       {/* Cabeçalho */}

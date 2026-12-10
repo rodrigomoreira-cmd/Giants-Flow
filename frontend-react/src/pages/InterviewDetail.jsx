@@ -1,3 +1,4 @@
+import { useRealtimeListener } from '../hooks/useRealtimeListener';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
@@ -25,9 +26,9 @@ export default function InterviewDetail() {
   const isAprovador = papel === 'APROVADOR' || papel === 'ADMIN';
   const isFinanceiro = papel === 'FINANCEIRO' || papel === 'ADMIN';
 
-  const carregarDados = async () => {
+  const carregarDados = async (silencioso = false) => {
     try {
-      setCarregando(true);
+      if (!silencioso) setCarregando(true);
       setErro('');
 
       // Carrega dados da turma/auxiliares para obter contexto da entrevista
@@ -141,6 +142,8 @@ export default function InterviewDetail() {
 
   const concluida = ficha?.entrada_confirmada || ficha?.etapa === 'CONCLUIDA';
 
+
+  useRealtimeListener(['fichas', 'mesas', 'propostas'], () => carregarDados(true));
   return (
     <div style={{ padding: '2rem', width: '100%', boxSizing: 'border-box' }}>
       {/* Cabeçalho */}

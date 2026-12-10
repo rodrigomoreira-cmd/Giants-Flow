@@ -1,3 +1,4 @@
+import { useRealtimeListener } from '../hooks/useRealtimeListener';
 import { toastSistema } from '../context/ModalContext';
 import { useState, useEffect, useMemo } from 'react';
 import { api } from '../services/api';
@@ -93,9 +94,9 @@ export default function Companies() {
     return () => clearInterval(timer);
   }, []);
 
-  const carregarDados = async () => {
+  const carregarDados = async (silencioso = false) => {
     try {
-      setCarregando(true);
+      if (!silencioso) setCarregando(true);
       setErro('');
       const turmaIdAtiva = turmaSelecionada || localStorage.getItem('turma_ativa_id') || '1491';
       const [dados, propsRes] = await Promise.all([
@@ -1463,7 +1464,9 @@ export default function Companies() {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                     {grupoAlvo.sociosNaoGiants.map((socio) => {
                       const marcado = sociosSelecionadosAlmoco.includes(socio.id);
-                      return (
+                    
+  useRealtimeListener(['fichas', 'propostas', 'turmas'], () => carregarDados(true));
+  return (
                         <label
                           key={socio.id}
                           style={{

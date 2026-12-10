@@ -1,3 +1,4 @@
+import { useRealtimeListener } from '../hooks/useRealtimeListener';
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { api } from '../services/api';
@@ -57,9 +58,9 @@ export default function Interviews() {
     String(sessaoOperador?.usuario?.papel || '').toUpperCase()
   );
 
-  const carregarSessoes = async () => {
+  const carregarSessoes = async (silencioso = false) => {
     try {
-      setCarregando(true);
+      if (!silencioso) setCarregando(true);
       setErro('');
       const turmaAtiva = turmaSelecionada || localStorage.getItem('turma_ativa_id') || '1491';
       const [aux, clientes] = await Promise.all([
@@ -430,7 +431,9 @@ export default function Interviews() {
               sessoesFiltradas.map((s) => {
                 const outrosSocios = (s.todosSociosTurma.length > 0 ? s.todosSociosTurma : s.sociosMesa)
                   .filter((soc) => String(soc.id) !== String(s.id));
-                return (
+              
+  useRealtimeListener(['fichas', 'mesas', 'propostas'], () => carregarSessoes(true));
+  return (
                   <tr key={s.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                     <td style={{ padding: '1rem' }}>
                       <span

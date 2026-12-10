@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect, useState, useCallback } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 
 import Sidebar from './components/Sidebar';
@@ -7,9 +7,8 @@ import { TurmaProvider, useTurma } from './context/TurmaContext';
 import { MenuProvider } from './context/MenuContext';
 import { SystemModalProvider } from './context/ModalContext';
 import { useRealtimeSync } from './hooks/useRealtimeSync';
-import { supabase } from './lib/supabase';
 
-import Login, { AuthCallbackPopup } from './pages/Login';
+import Login from './pages/Login';
 import Home from './pages/Home';
 import ProposalContractPdf from './pages/ProposalContractPdf';
 import FichaPdf from './pages/FichaPdf';
@@ -29,79 +28,93 @@ const AdminCohorts = lazy(() => import('./pages/AdminCohorts'));
 const AdminRules = lazy(() => import('./pages/AdminRules'));
 const AuditLogs = lazy(() => import('./pages/AuditLogs'));
 
-function lerSessaoValida() {
+function obterSessaoAtual() {
   try {
     const raw = localStorage.getItem('sessao_operador');
-    if (!raw) return null;
-    const s = JSON.parse(raw);
-    const email = String(s?.email || s?.usuario?.email || '').trim().toLowerCase();
-    if (!email.endsWith('@grupoacelerador.com.br')) {
-      localStorage.removeItem('sessao_operador');
-      return null;
-    }
-    return s;
+    return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
   }
 }
 
-function RotaAdmin({ children }) {
-  const s = lerSessaoValida();
-  if (!s) return <Navigate to="/login" replace />;
-  const papel = String(s?.usuario?.papel || s?.papel || '').toUpperCase();
-  return papel === 'ADMIN' ? children : <Navigate to="/home" replace />;
+function RotaAutorizada({ children, permitir, bloquear }) {
+  const sessao = obterSessaoAtual();
+  if (!sessao) return <Navigate to="/login" replace />;
+
+  const papel = String(sessao?.usuario?.papel || sessao?.papel || '').toUpperCase();
+  if (Array.isArray(permitir) && !permitir.includes(papel)) {
+    return <Navigate to="/home" replace />;
+  }
+  if (Array.isArray(bloquear) && bloquear.includes(papel)) {
+    return <Navigate to="/home" replace />;
+  }
+  return children;
 }
 
-function RotaSemFinanceiro({ children }) {
-  const s = lerSessaoValida();
-  if (!s) return <Navigate to="/login" replace />;
-  const papel = String(s?.usuario?.papel || s?.papel || '').toUpperCase();
-  return papel === 'FINANCEIRO' ? <Navigate to="/home" replace /> : children;
-}
+function SincronizadorRealtime() {
+  const { turmaSelecionada, recarregarTurmas } = useTurma();
 
-function RotaFinanceiroOuAdmin({ children }) {
-  const s = lerSessaoValida();
-  if (!s) return <Navigate to="/login" replace />;
-  const papel = String(s?.usuario?.papel || s?.papel || '').toUpperCase();
-  return ['ADMIN', 'FINANCEIRO'].includes(papel) ? children : <Navigate to="/home" replace />;
-}
+  const aoSincronizar = useCallback(
+    (payload) => {
+      if (payload?.table === 'turmas') {
+        recarregarTurmas?.();
+      }
+    },
+    [recarregarTurmas]
+  );
 
-function RotaProtegida({ children }) {
-  return lerSessaoValida() ? children : <Navigate to="/login" replace />;
+  useRealtimeSync(turmaSelecionada, aoSincronizar, ['fichas', 'propostas', 'mesas', 'turmas']);
+  return null;
 }
 
 function LayoutComSidebar({ children }) {
-  const { turmaSelecionada } = useTurma();
-  const [isModoTv, setIsModoTv] = React.useState(
+  const [isModoTv, setIsModoTv] = useState(
     () => new URLSearchParams(window.location.search).get('tv') === '1'
   );
 
-  // Realtime ativo globalmente para todos os operadores conectados
-  useRealtimeSync(turmaSelecionada?.id || null);
-
-  React.useEffect(() => {
+  useEffect(() => {
     const onTvMode = (e) => setIsModoTv(Boolean(e.detail));
     window.addEventListener('warroom-tv-mode', onTvMode);
-
-    const { data: authSub } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'SIGNED_OUT') {
-        localStorage.removeItem('sessao_operador');
-        window.location.href = '/login';
-      }
-    });
-
-    return () => {
-      window.removeEventListener('warroom-tv-mode', onTvMode);
-      authSub?.subscription?.unsubscribe();
-    };
+    return () => window.removeEventListener('warroom-tv-mode', onTvMode);
   }, []);
 
   return (
-    <div style={{ display: 'flex', width: '100vw', height: '100vh', overflow: 'hidden', background: isModoTv ? '#060911' : '#f8fafc', margin: 0, padding: 0 }}>
+    <div
+      style={{
+        display: 'flex',
+        width: '100vw',
+        height: '100vh',
+        overflow: 'hidden',
+        background: isModoTv ? '#060911' : '#f8fafc',
+        margin: 0,
+        padding: 0,
+      }}
+    >
+      <SincronizadorRealtime />
       <Sidebar />
-      <main style={{ flex: 1, height: '100vh', display: 'flex', flexDirection: 'column', boxSizing: 'border-box', minWidth: 0, overflow: 'hidden' }}>
+      <main
+        style={{
+          flex: 1,
+          height: '100vh',
+          display: 'flex',
+          flexDirection: 'column',
+          boxSizing: 'border-box',
+          minWidth: 0,
+          overflow: 'hidden',
+        }}
+      >
         <Header />
-        <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', display: 'flex', flexDirection: 'column', width: '100%', maxWidth: '100vw' }}>
+        <div
+          style={{
+            flex: 1,
+            overflowY: 'auto',
+            overflowX: 'hidden',
+            display: 'flex',
+            flexDirection: 'column',
+            width: '100%',
+            maxWidth: '100vw',
+          }}
+        >
           <Suspense
             fallback={
               <div style={{ padding: '2.5rem', textAlign: 'center', color: '#64748b', fontWeight: 700, fontSize: '0.92rem' }}>
@@ -117,6 +130,12 @@ function LayoutComSidebar({ children }) {
   );
 }
 
+const comLayout = (elemento, regras = {}) => (
+  <RotaAutorizada {...regras}>
+    <LayoutComSidebar>{elemento}</LayoutComSidebar>
+  </RotaAutorizada>
+);
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -125,27 +144,28 @@ export default function App() {
           <MenuProvider>
             <Routes>
               <Route path="/login" element={<Login />} />
-              <Route path="/auth/callback" element={<AuthCallbackPopup />} />
 
               {/* Rotas Oficiais GIANTS Flow */}
-              <Route path="/home" element={<RotaProtegida><LayoutComSidebar><Home /></LayoutComSidebar></RotaProtegida>} />
-              <Route path="/companies" element={<RotaProtegida><LayoutComSidebar><Companies /></LayoutComSidebar></RotaProtegida>} />
-              <Route path="/war-room" element={<RotaProtegida><LayoutComSidebar><WarRoom /></LayoutComSidebar></RotaProtegida>} />
-              <Route path="/companies/:id" element={<RotaProtegida><LayoutComSidebar><CompanyDetail /></LayoutComSidebar></RotaProtegida>} />
-              <Route path="/interviews" element={<RotaSemFinanceiro><LayoutComSidebar><Interviews /></LayoutComSidebar></RotaSemFinanceiro>} />
-              <Route path="/interviews/:id" element={<RotaSemFinanceiro><LayoutComSidebar><InterviewDetail /></LayoutComSidebar></RotaSemFinanceiro>} />
-              <Route path="/interviews/:id/pdf" element={<RotaSemFinanceiro><FichaPdf /></RotaSemFinanceiro>} />
-              <Route path="/interviews/:id/edit" element={<RotaSemFinanceiro><LayoutComSidebar><InterviewEdit /></LayoutComSidebar></RotaSemFinanceiro>} />
-              <Route path="/approvals" element={<RotaProtegida><LayoutComSidebar><Approvals /></LayoutComSidebar></RotaProtegida>} />
-              <Route path="/proposals/:id/contract" element={<RotaProtegida><ProposalContractPdf /></RotaProtegida>} />
-              <Route path="/cashback" element={<RotaFinanceiroOuAdmin><LayoutComSidebar><CashbackCompanies /></LayoutComSidebar></RotaFinanceiroOuAdmin>} />
-              <Route path="/lunch" element={<RotaSemFinanceiro><LayoutComSidebar><Lunch /></LayoutComSidebar></RotaSemFinanceiro>} />
+              <Route path="/home" element={comLayout(<Home />)} />
+              <Route path="/companies" element={comLayout(<Companies />)} />
+              <Route path="/war-room" element={comLayout(<WarRoom />)} />
+              <Route path="/companies/:id" element={comLayout(<CompanyDetail />)} />
+              <Route path="/interviews" element={comLayout(<Interviews />, { bloquear: ['FINANCEIRO'] })} />
+              <Route path="/interviews/:id" element={comLayout(<InterviewDetail />, { bloquear: ['FINANCEIRO'] })} />
+              <Route path="/interviews/:id/pdf" element={<RotaAutorizada bloquear={['FINANCEIRO']}><FichaPdf /></RotaAutorizada>} />
+              <Route path="/interviews/:id/edit" element={comLayout(<InterviewEdit />, { bloquear: ['FINANCEIRO'] })} />
+              <Route path="/approvals" element={comLayout(<Approvals />)} />
+              <Route path="/proposals/:id/contract" element={<RotaAutorizada><ProposalContractPdf /></RotaAutorizada>} />
+              <Route path="/cashback" element={comLayout(<CashbackCompanies />, { permitir: ['ADMIN', 'FINANCEIRO'] })} />
+              <Route path="/lunch" element={comLayout(<Lunch />, { bloquear: ['FINANCEIRO'] })} />
               <Route path="/reports" element={<Navigate to="/home" replace />} />
-              <Route path="/admin/users" element={<RotaAdmin><LayoutComSidebar><AdminUsers /></LayoutComSidebar></RotaAdmin>} />
-              <Route path="/admin/companies" element={<RotaAdmin><LayoutComSidebar><AdminCompanies /></LayoutComSidebar></RotaAdmin>} />
-              <Route path="/admin/cohorts" element={<RotaAdmin><LayoutComSidebar><AdminCohorts /></LayoutComSidebar></RotaAdmin>} />
-              <Route path="/admin/rules" element={<RotaAdmin><LayoutComSidebar><AdminRules /></LayoutComSidebar></RotaAdmin>} />
-              <Route path="/admin/audit" element={<RotaAdmin><LayoutComSidebar><AuditLogs /></LayoutComSidebar></RotaAdmin>} />
+
+              {/* Administração */}
+              <Route path="/admin/users" element={comLayout(<AdminUsers />, { permitir: ['ADMIN'] })} />
+              <Route path="/admin/companies" element={comLayout(<AdminCompanies />, { permitir: ['ADMIN'] })} />
+              <Route path="/admin/cohorts" element={comLayout(<AdminCohorts />, { permitir: ['ADMIN'] })} />
+              <Route path="/admin/rules" element={comLayout(<AdminRules />, { permitir: ['ADMIN'] })} />
+              <Route path="/admin/audit" element={comLayout(<AuditLogs />, { permitir: ['ADMIN'] })} />
 
               {/* Redirecionamentos de Compatibilidade */}
               <Route path="/" element={<Navigate to="/home" replace />} />

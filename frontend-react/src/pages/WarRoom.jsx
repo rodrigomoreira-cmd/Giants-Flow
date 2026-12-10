@@ -1,4 +1,5 @@
-﻿import { useState, useEffect, useCallback, useRef } from 'react';
+import { useRealtimeListener } from '../hooks/useRealtimeListener';
+import { useState, useEffect, useCallback, useRef } from 'react';
 
 const tocarSomNovaVenda = () => {
   try {
@@ -1151,7 +1152,9 @@ export default function WarRoom() {
         const caixaVal = pan.caixa ?? (kpis.caixa || 0);
         const compVal = pan.competencia ?? (kpis.competencia || 0);
 
-        return (
+      
+  useRealtimeListener(['fichas', 'propostas', 'mesas', 'turmas'], () => carregarResumo(true));
+  return (
           <div
             onClick={() => setModalPanoramaPdf(false)}
             style={{

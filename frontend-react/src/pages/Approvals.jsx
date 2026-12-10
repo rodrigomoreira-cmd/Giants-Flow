@@ -1,3 +1,4 @@
+import { useRealtimeListener } from '../hooks/useRealtimeListener';
 import { toastSistema } from '../context/ModalContext';
 ﻿import { useState, useEffect } from 'react';
 import { api } from '../services/api';
@@ -127,9 +128,9 @@ export default function Approvals() {
   const [comprovanteModal, setComprovanteModal] = useState(null);
   const [carregandoComprovante, setCarregandoComprovante] = useState(false);
 
-  const carregarAprovacoes = async () => {
+  const carregarAprovacoes = async (silencioso = false) => {
     try {
-      setCarregando(true);
+      if (!silencioso) setCarregando(true);
       setErro('');
       const tIdAtiva = turmaSelecionada || localStorage.getItem('turma_ativa_id') || '1491';
       const dados = await api.get(`/financeiro/propostas?turmaId=${tIdAtiva}`);
@@ -1269,7 +1270,9 @@ export default function Approvals() {
                           analiseCreditoStatus === 'NEGADO' ||
                           !['sem_restricao', 'score_alto_sem_restricao'].includes(statusSerasaCodigo) ||
                           Boolean(String(condicaoEspecial || '').trim());
-                        return (
+                      
+  useRealtimeListener(['propostas', 'fichas'], () => carregarAprovacoes(true));
+  return (
                           <div style={{ display: 'grid', gridTemplateColumns: mostrarGarantia ? 'repeat(auto-fit, minmax(240px, 1fr))' : '1fr', gap: '0.85rem' }}>
                             {mostrarGarantia && (
                               <div>
