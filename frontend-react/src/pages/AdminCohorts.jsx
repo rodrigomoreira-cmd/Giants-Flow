@@ -258,6 +258,34 @@ export default function AdminCohorts() {
     );
   }, [turmasPorOrigem]);
 
+    const totaisAbas = useMemo(() => {
+    let eventos = 0;
+    let entrada = 0;
+    for (const t of turmas) {
+      if (ehEventoEntrada(t)) entrada += 1;
+      else eventos += 1;
+    }
+    return { eventos, entrada };
+  }, [turmas]);
+
+  const turmasDaAba = useMemo(() => {
+    return turmas.filter((t) =>
+      abaPrincipal === 'ENTRADA' ? ehEventoEntrada(t) : !ehEventoEntrada(t)
+    );
+  }, [turmas, abaPrincipal]);
+
+  const resumoGeral = useMemo(() => {
+    return turmasDaAba.reduce(
+      (acc, t) => ({
+        total: acc.total + 1,
+        ativas: acc.ativas + (t.ativa ? 1 : 0),
+        alunos: acc.alunos + Number(t.total_alunos || 0),
+        competencia: acc.competencia + Number(t.competencia_total || 0)
+      }),
+      { total: 0, ativas: 0, alunos: 0, competencia: 0 }
+    );
+  }, [turmasDaAba]);
+
   const previaImportacao = useMemo(
     () => interpretarBaseImportacao(textoBaseImportacao),
     [textoBaseImportacao]
@@ -1605,5 +1633,6 @@ export default function AdminCohorts() {
     </div>
   );
 }
+
 
 
