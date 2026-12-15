@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { salvarSessao } from '../lib/session';
 
 const DOMINIO_PERMITIDO = '@grupoacelerador.com.br';
 const AUTH_CHANNEL = 'giants_oauth_channel';
@@ -40,9 +41,7 @@ async function sincronizarPerfilGoogle(session) {
     }
   };
 
-  localStorage.setItem('sessao_operador', JSON.stringify(sessao));
-  window.dispatchEvent(new Event('sessao_atualizada'));
-  return sessao;
+  return salvarSessao(sessao);
 }
 
 function notificarJanelaPrincipal(payload) {

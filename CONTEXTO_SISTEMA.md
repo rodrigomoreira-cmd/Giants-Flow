@@ -30,3 +30,5 @@
 - **[2026-12-10 17:50] Preparação de Push GitHub:** Arquivos \.bak\ removidos, alterações de código e contexto consolidadas para envio à branch \main\.
 
 - **[2026-12-10 17:51] Rebase Concluído e Push GitHub:** Rebase sobre 9b1ba84 finalizado e branch main enviada para odrigomoreira-cmd/Giants-Flow.git.
+
+- **[2026-12-15] Expiração de Sessão em Cache:** Implementado controle central em frontend-react/src/lib/session.js (padrão 480 min via VITE_SESSION_TTL_MINUTES) integrado ao Login.jsx e App.jsx com signOut automático no Supabase.

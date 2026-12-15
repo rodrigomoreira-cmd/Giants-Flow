@@ -9,6 +9,7 @@ import { SystemModalProvider } from './context/ModalContext';
 import { useRealtimeSync } from './hooks/useRealtimeSync';
 
 import Login from './pages/Login';
+import { obterSessaoValida, iniciarMonitorSessao } from './lib/session';
 import Home from './pages/Home';
 import ProposalContractPdf from './pages/ProposalContractPdf';
 import FichaPdf from './pages/FichaPdf';
@@ -29,12 +30,8 @@ const AdminRules = lazy(() => import('./pages/AdminRules'));
 const AuditLogs = lazy(() => import('./pages/AuditLogs'));
 
 function obterSessaoAtual() {
-  try {
-    const raw = localStorage.getItem('sessao_operador');
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
+  iniciarMonitorSessao();
+  return obterSessaoValida();
 }
 
 function RotaAutorizada({ children, permitir, bloquear }) {
