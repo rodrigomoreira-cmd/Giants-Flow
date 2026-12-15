@@ -8,7 +8,7 @@ import { MenuProvider } from './context/MenuContext';
 import { SystemModalProvider } from './context/ModalContext';
 import { useRealtimeSync } from './hooks/useRealtimeSync';
 
-import Login from './pages/Login';
+import Login, { AuthCallbackPopup } from './pages/Login';
 import { obterSessaoValida, iniciarMonitorSessao } from './lib/session';
 import Home from './pages/Home';
 import ProposalContractPdf from './pages/ProposalContractPdf';
@@ -134,6 +134,9 @@ const comLayout = (elemento, regras = {}) => (
 );
 
 export default function App() {
+  if (typeof window !== 'undefined' && window.name === 'giants-google-oauth') {
+    return <AuthCallbackPopup />;
+  }
   return (
     <BrowserRouter>
       <TurmaProvider>
@@ -141,6 +144,7 @@ export default function App() {
           <MenuProvider>
             <Routes>
               <Route path="/login" element={<Login />} />
+              <Route path="/auth/callback" element={<AuthCallbackPopup />} />
 
               {/* Rotas Oficiais GIANTS Flow */}
               <Route path="/home" element={comLayout(<Home />)} />

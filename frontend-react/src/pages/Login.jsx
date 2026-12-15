@@ -61,7 +61,23 @@ function notificarJanelaPrincipal(payload) {
 }
 
 export function AuthCallbackPopup() {
+  const [concluido, setConcluido] = useState(false);
+
   useEffect(() => {
+    let finalizado = false;
+
+    const concluirEFechar = (session) => {
+      if (finalizado || !session) return;
+      finalizado = true;
+      notificarJanelaPrincipal({
+        type: 'GIANTS_OAUTH_SUCCESS',
+        access_token: session.access_token,
+        refresh_token: session.refresh_token
+      });
+      setConcluido(true);
+      window.close();
+    };
+
     const finalizarPopup = async () => {
       const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
       const queryParams = new URLSearchParams(window.location.search);
@@ -70,31 +86,22 @@ export function AuthCallbackPopup() {
       if (oauthError) {
         const msg = decodeURIComponent(oauthError.replace(/\+/g, ' '));
         notificarJanelaPrincipal({ type: 'GIANTS_OAUTH_ERROR', error: msg });
+        setConcluido(true);
         window.close();
         return;
       }
 
       const { data } = await supabase.auth.getSession();
       if (data?.session) {
-        notificarJanelaPrincipal({
-          type: 'GIANTS_OAUTH_SUCCESS',
-          access_token: data.session.access_token,
-          refresh_token: data.session.refresh_token
-        });
-        window.close();
+        concluirEFechar(data.session);
       }
     };
 
     finalizarPopup();
 
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
-      if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session) {
-        notificarJanelaPrincipal({
-          type: 'GIANTS_OAUTH_SUCCESS',
-          access_token: session.access_token,
-          refresh_token: session.refresh_token
-        });
-        window.close();
+      if ((event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session) {
+        concluirEFechar(session);
       }
     });
 
@@ -102,8 +109,17 @@ export function AuthCallbackPopup() {
   }, []);
 
   return (
-    <div style={{ display: 'flex', height: '100vh', alignItems: 'center', justifyContent: 'center', fontFamily: 'sans-serif', color: '#475569' }}>
-      Concluindo autenticação corporativa...
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', height: '100vh', alignItems: 'center', justifyContent: 'center', fontFamily: 'sans-serif', color: '#475569', padding: '1.5rem', textAlign: 'center' }}>
+      <div>{concluido ? 'Autenticação concluída! Você já pode fechar esta janela.' : 'Concluindo autenticação corporativa...'}</div>
+      {concluido && (
+        <button
+          type="button"
+          onClick={() => window.close()}
+          style={{ background: '#0f172a', color: '#fff', border: 'none', padding: '0.65rem 1.2rem', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}
+        >
+          Fechar janela
+        </button>
+      )}
     </div>
   );
 }
@@ -115,15 +131,18 @@ export default function Login() {
 
   useEffect(() => {
     let ativo = true;
+    let processando = false;
 
     const processarSessao = async (session) => {
-      if (!session || !ativo) return;
+      if (!session || !ativo || processando) return;
+      processando = true;
       setCarregando(true);
       setErro('');
       try {
         await sincronizarPerfilGoogle(session);
         if (ativo) navigate('/home', { replace: true });
       } catch (err) {
+        processando = false;
         if (ativo) setErro(err.message);
       } finally {
         if (ativo) setCarregando(false);
