@@ -133,8 +133,25 @@ const comLayout = (elemento, regras = {}) => (
   </RotaAutorizada>
 );
 
+function isJanelaOAuthPopup() {
+  if (typeof window === 'undefined') return false;
+  if (window.location.pathname === '/auth/callback' || window.name === 'giants-google-oauth') {
+    try { localStorage.removeItem('giants_oauth_popup_ts'); } catch {}
+    return true;
+  }
+  try {
+    const ts = Number(localStorage.getItem('giants_oauth_popup_ts') || 0);
+    if (ts && (Date.now() - ts) < 300000 && (window.opener !== null || window.outerWidth <= 680)) {
+      localStorage.removeItem('giants_oauth_popup_ts');
+      return true;
+    }
+  } catch {}
+  return false;
+}
+
 export default function App() {
-  if (typeof window !== 'undefined' && window.name === 'giants-google-oauth') {
+  const [modoPopupOAuth] = useState(() => isJanelaOAuthPopup());
+  if (modoPopupOAuth) {
     return <AuthCallbackPopup />;
   }
   return (

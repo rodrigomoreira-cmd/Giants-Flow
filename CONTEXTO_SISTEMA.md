@@ -14,7 +14,7 @@
 - **Expiração de Sessão em Cache (`frontend-react/src/lib/session.js`):** Controle central de TTL (padrão `480` minutos, configurável via `VITE_SESSION_TTL_MINUTES`), integrado ao `Login.jsx` e `App.jsx` com `supabase.auth.signOut()` automático ao expirar.
 - **Autenticação Google Corporativa (`@grupoacelerador.com.br`):**
   - Redirect URLs configuradas no Supabase Auth para `https://giants-flow.acelerador.workers.dev` e `https://giants-flow.acelerador.workers.dev/**`.
-  - Rota `/auth/callback` e guarda `window.name === 'giants-google-oauth'` no `App.jsx` para renderizar `AuthCallbackPopup`, evitando que o sistema abra duplicado dentro do popup e fechando o modal após transferir os tokens.
+  - Rota `/auth/callback` + detector `isJanelaOAuthPopup()` via `localStorage` (`giants_oauth_popup_ts`) no `App.jsx` e `Login.jsx` para contornar a limpeza de `window.name` pelo Chrome após redirect cross-origin, garantindo fechamento do modal e sincronização imediata da janela principal.
   - Tabela `public.usuarios` com RLS habilitado (`usuarios_select_authenticated` para `SELECT` de usuários autenticados).
 
 ## 3. Otimização de Consumo e Realtime (Supabase Free)
@@ -30,4 +30,4 @@
 - **[2026-12-10 17:50] GitHub Sincronizado:** Arquivos `.bak` removidos e branch `main` sincronizada com `rodrigomoreira-cmd/Giants-Flow.git`.
 - **[2026-12-15] Expiração de Sessão em Cache:** Implementado controle central em `frontend-react/src/lib/session.js` (padrão 480 min via `VITE_SESSION_TTL_MINUTES`) integrado ao `Login.jsx` e `App.jsx` com `signOut` automático no Supabase.
 - **[2026-12-15] Deploy Cloudflare Workers & Ajustes Supabase:** Frontend publicado em `https://giants-flow.acelerador.workers.dev` via Workers Builds; adicionadas colunas `tipo_evento` (`DEFAULT 'INTERNO'`) e `origem_externa` em `public.turmas` (destravando `get_turmas_resumo`); habilitada policy `usuarios_select_authenticated` e perfil `ADMIN` em `public.usuarios`.
-- **[2026-12-15] Correção do Callback OAuth no Modal:** Adicionada rota `/auth/callback` e bloqueio de layout via `window.name === 'giants-google-oauth'` em `App.jsx` e `Login.jsx` para fechar o popup após o login sem duplicar a aplicação.
+- **[2026-12-15] Correção do Callback OAuth no Modal:** Adicionada rota `/auth/callback` e detecção cross-origin via `giants_oauth_popup_ts` em `App.jsx` e `Login.jsx` para fechar o popup após o login sem duplicar a aplicação.

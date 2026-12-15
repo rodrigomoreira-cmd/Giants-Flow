@@ -182,6 +182,11 @@ export default function Login() {
     }
 
     const onStorage = (e) => {
+      if (e.key && e.key.startsWith('sb-') && e.key.endsWith('-auth-token') && e.newValue) {
+        supabase.auth.getSession().then(({ data }) => {
+          if (data?.session) processarSessao(data.session);
+        });
+      }
       if (e.key === AUTH_CHANNEL && e.newValue) {
         try {
           lidarComRetornoAuth(JSON.parse(e.newValue));
@@ -239,6 +244,8 @@ export default function Login() {
       const left = Math.round(window.screenX + (window.outerWidth - largura) / 2);
       const top = Math.round(window.screenY + (window.outerHeight - altura) / 2);
 
+      try { localStorage.setItem('giants_oauth_popup_ts', String(Date.now())); } catch {}
+
       const popup = window.open(
         data.url,
         'giants-google-oauth',
@@ -246,6 +253,7 @@ export default function Login() {
       );
 
       if (!popup) {
+        try { localStorage.removeItem('giants_oauth_popup_ts'); } catch {}
         setErro('O navegador bloqueou a janela modal de login. Permita popups para este site e tente novamente.');
         setCarregando(false);
       }
