@@ -118,6 +118,8 @@ export default function Home() {
     return () => clearInterval(timer);
   }, [autoRefresh, turmaSelecionada, carregarCockpit]);
 
+  useRealtimeListener(['fichas', 'propostas', 'mesas', 'turmas'], () => carregarCockpit(true));
+
   const abrirFichaEmpresa = (idFicha) => {
     if (isFinanceiro) {
       navigate(ROTAS_SISTEMA.companies);
@@ -297,15 +299,16 @@ export default function Home() {
       .slice(0, 8);
   }, [buscaRapida, resumoSalao.empresasElegiveis]);
 
-  const atalhosRapidos = [
+  const atalhosBase = [
     {
       titulo: 'Base de Empresas',
-      subtitulo: isFinanceiro ? 'Consulta de empresas, sócios, status de almoço e CNPJ' : 'Check-in de almoço (R$ 1.000 / Cortesia) e status por CNPJ',
+      subtitulo: isFinanceiro
+        ? 'Consulta de empresas, sócios, status de almoço e CNPJ'
+        : 'Check-in de almoço (R$ 1.000 / Cortesia) e status por CNPJ',
       icone: 'domain',
-      cor: '#ff5722',
-      bgIcone: '#fff7ed',
+      cor: '#E03E1A',
       rota: ROTAS_SISTEMA.companies,
-      badge: `${resumoSalao.fichasPreenchidasQtd} fichas liberadas`
+      badge: `${resumoSalao.fichasPreenchidasQtd} liberadas`
     },
     ...(!isFinanceiro
       ? [
@@ -313,19 +316,17 @@ export default function Home() {
             titulo: 'Salão & Mesas',
             subtitulo: 'Alocar casais/sócios nas mesas e acompanhar ocupação ao vivo',
             icone: 'table_restaurant',
-            cor: '#0369a1',
-            bgIcone: '#f0f9ff',
+            cor: '#141413',
             rota: ROTAS_SISTEMA.lunch,
-            badge: `${resumoSalao.aguardandoMesa.length} aguardando mesa`
+            badge: `${resumoSalao.aguardandoMesa.length} aguardando`
           },
           {
             titulo: 'Entrevistas & Fechamento',
             subtitulo: 'Conduzir negociação comercial, cashback e emissão de proposta',
             icone: 'assignment',
-            cor: '#7c3aed',
-            bgIcone: '#f5f3ff',
+            cor: '#C97A10',
             rota: ROTAS_SISTEMA.interviews,
-            badge: `${resumoSalao.emAtendimentoMesaQtd} em mesa agora`
+            badge: `${resumoSalao.emAtendimentoMesaQtd} em mesa`
           }
         ]
       : []),
@@ -333,8 +334,7 @@ export default function Home() {
       titulo: 'Aprovações (Financeiro)',
       subtitulo: 'Análise de crédito/Serasa, aprovação de contratos e CSV',
       icone: 'verified',
-      cor: '#059669',
-      bgIcone: '#f0fdf4',
+      cor: '#1A5E42',
       rota: ROTAS_SISTEMA.approvals,
       badge: `${resumoSalao.propPendentesQtd} pendente(s)`
     },
@@ -344,8 +344,7 @@ export default function Home() {
             titulo: 'Cashback por Empresa',
             subtitulo: 'Consulta de créditos de almoço, upgrade 90%/100% e abatimentos',
             icone: 'savings',
-            cor: '#15803d',
-            bgIcone: '#dcfce7',
+            cor: '#1A5E42',
             rota: '/cashback',
             badge: 'Consulta CNPJ'
           }
@@ -355,244 +354,165 @@ export default function Home() {
       titulo: 'War Room Executivo',
       subtitulo: 'Placar Caixa vs. Competência, GIANTS/PAC e Panorama PDF',
       icone: 'monitoring',
-      cor: '#0f172a',
-      bgIcone: '#f1f5f9',
+      cor: '#141413',
       rota: ROTAS_SISTEMA.warRoom,
       badge: 'Tempo real'
     }
   ];
 
   if (isAdmin) {
-    atalhosRapidos.push({
+    atalhosBase.push({
       titulo: 'Turmas & Eventos',
       subtitulo: 'Ativar/encerrar edições, configurar metas e mesas do salão',
       icone: 'event_available',
-      cor: '#b45309',
-      bgIcone: '#fffbeb',
+      cor: '#8C877C',
       rota: ROTAS_SISTEMA.cohorts,
       badge: 'Administração'
     });
   }
 
+  const atalhosRapidos = atalhosBase.map((c, idx) => ({
+    ...c,
+    codigo: String(idx + 1).padStart(2, '0')
+  }));
+
+  const totalElegiveis = Number(resumoSalao.totalEmpresasElegiveis || 0);
+  const pctLiberadas = totalElegiveis > 0
+    ? Math.min(100, Math.round((resumoSalao.fichasPreenchidasQtd / totalElegiveis) * 100))
+    : 0;
+  const pctFunil = (qtd) => (totalElegiveis > 0 ? Math.min(100, Math.round((Number(qtd || 0) / totalElegiveis) * 100)) : 0);
+
+  const etapasFunil = [
+    { idx: '01', label: 'Empresas Elegíveis', qtd: totalElegiveis, cor: '#F3F2EE', gargalo: false },
+    { idx: '02', label: 'Almoço Liberado', qtd: resumoSalao.fichasPreenchidasQtd, cor: '#F3F2EE', gargalo: false },
+    { idx: '03', label: 'Fila Sem Mesa', qtd: resumoSalao.aguardandoMesa.length, cor: '#E03E1A', gargalo: resumoSalao.aguardandoMesa.length > 0 },
+    { idx: '04', label: 'Em Mesa Agora', qtd: resumoSalao.emAtendimentoMesaQtd, cor: '#F3F2EE', gargalo: false },
+    { idx: '05', label: 'Fichas Concluídas', qtd: resumoSalao.fichasConcluidasQtd, cor: '#1A5E42', gargalo: false }
+  ];
+
   return (
-    <div style={{ padding: '1.75rem 2rem', width: '100%', boxSizing: 'border-box' }}>
-      {/* 1. FAIXA DE STATUS DA TURMA + BUSCA GLOBAL INSTANTÂNEA */}
-      <div
-        style={{
-          background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
-          borderRadius: '16px',
-          padding: '1.5rem 1.75rem',
-          color: '#ffffff',
-          marginBottom: '1.5rem',
-          boxShadow: '0 10px 25px rgba(15, 23, 42, 0.14)'
-        }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap', marginBottom: '1.15rem' }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+    <div className="v-split" style={{ flex: 1 }}>
+      {/* COLUNA ESQUERDA (68% PAPEL #F3F2EE) */}
+      <section className="v-split-paper" style={{ padding: '1.5rem 1.75rem', display: 'flex', flexDirection: 'column', gap: '1.4rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap', paddingBottom: '1.1rem', borderBottom: '1px solid #141413' }}>
+          <div style={{ minWidth: 0, flex: '1 1 320px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', marginBottom: '0.55rem' }}>
               <span
+                className="v-stage"
                 style={{
-                  background: turmaEncerrada ? '#475569' : '#ff5722',
-                  color: '#ffffff',
-                  padding: '0.2rem 0.6rem',
-                  borderRadius: '6px',
-                  fontSize: '0.72rem',
-                  fontWeight: '800',
-                  letterSpacing: '0.05em',
-                  textTransform: 'uppercase'
+                  padding: '0.18rem 0.5rem',
+                  border: `1px solid ${turmaEncerrada ? '#C97A10' : '#1A5E42'}`,
+                  background: turmaEncerrada ? '#FDF5E6' : '#EBF2EE',
+                  color: turmaEncerrada ? '#8A5208' : '#134430',
+                  fontSize: '10.5px'
                 }}
               >
-                {turmaEncerrada ? 'Turma Encerrada (Consulta)' : '● Operação Ao Vivo'}
+                <span className="v-stage-dot" style={{ background: turmaEncerrada ? '#C97A10' : '#1A5E42' }} />
+                {turmaEncerrada ? 'Turma Encerrada (Consulta)' : 'Operação Ao Vivo'}
               </span>
               {turmaAtual?.codigo && (
-                <span style={{ fontSize: '0.78rem', fontWeight: '800', color: '#fb923c' }}>
-                  {turmaAtual.codigo} • ID #{turmaAtual.id}
+                <span className="v-label-mono" style={{ fontSize: '10.5px' }}>
+                  {turmaAtual.codigo} &middot; ID #{turmaAtual.id}
                 </span>
               )}
               {atualizadoEm && (
-                <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
-                  • Sincronizado às {atualizadoEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                <span className="v-label-mono" style={{ fontSize: '10.5px' }}>
+                  Sincronizado {atualizadoEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                 </span>
               )}
             </div>
-
-            <h1 style={{ margin: '0.35rem 0 0', fontSize: '1.55rem', fontWeight: '800', color: '#ffffff' }}>
+            <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(1.45rem, 2.2vw, 1.95rem)', fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1.1, color: '#141413', margin: 0 }}>
               {turmaAtual?.nome || 'Cockpit Operacional do Evento'}
             </h1>
-            <p style={{ margin: '0.2rem 0 0', fontSize: '0.84rem', color: '#cbd5e1' }}>
-              {resumoSalao.totalAlunosLinhas} participantes inscritos • {resumoSalao.totalEmpresasElegiveis} empresas elegíveis • {resumoSalao.giantsPresentes} membros GIANTS na turma
+            <p style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: '#5F5C55', margin: '0.45rem 0 0', fontVariantNumeric: 'tabular-nums' }}>
+              {resumoSalao.totalAlunosLinhas} inscritos &middot; {totalElegiveis} empresas elegíveis &middot; {resumoSalao.giantsPresentes} membros GIANTS
             </p>
           </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
             <button
               type="button"
               onClick={() => setAutoRefresh((v) => !v)}
-              style={{
-                background: autoRefresh ? 'rgba(34, 197, 94, 0.16)' : 'rgba(255, 255, 255, 0.08)',
-                color: autoRefresh ? '#86efac' : '#cbd5e1',
-                border: autoRefresh ? '1px solid rgba(134, 239, 172, 0.4)' : '1px solid rgba(255,255,255,0.15)',
-                padding: '0.48rem 0.85rem',
-                borderRadius: '8px',
-                fontSize: '0.78rem',
-                fontWeight: '700',
-                cursor: 'pointer'
-              }}
+              className="v-btn-secondary"
+              style={{ borderColor: autoRefresh ? '#141413' : '#D4D0C7', background: autoRefresh ? '#E9E6DD' : '#FAF9F5' }}
             >
-              {autoRefresh ? '● Auto-sync 15s' : '○ Pausado'}
+              <span className="v-stage-dot" style={{ background: autoRefresh ? '#1A5E42' : '#8C877C' }} />
+              {autoRefresh ? 'Auto-sync 15s' : 'Pausado'}
             </button>
-
-            <button
-              type="button"
-              onClick={() => carregarCockpit(false)}
-              style={{
-                background: 'rgba(255, 255, 255, 0.1)',
-                color: '#ffffff',
-                border: '1px solid rgba(255, 255, 255, 0.18)',
-                padding: '0.48rem 0.9rem',
-                borderRadius: '8px',
-                fontSize: '0.78rem',
-                fontWeight: '700',
-                cursor: 'pointer'
-              }}
-            >
+            <button type="button" onClick={() => carregarCockpit(false)} className="v-btn-primary">
+              <span className="material-symbols-outlined" style={{ fontSize: '0.95rem' }}>refresh</span>
               Atualizar
             </button>
           </div>
         </div>
 
-        {/* CAMPO DE BUSCA GLOBAL INSTANTÂNEA */}
+        {/* Busca rápida */}
         <div style={{ position: 'relative' }}>
-          <span
-            className="material-symbols-outlined"
-            style={{ position: 'absolute', left: '14px', top: '12px', color: '#64748b', fontSize: '1.25rem' }}
-          >
-            search
-          </span>
-          <input
-            type="text"
-            value={buscaRapida}
-            onChange={(e) => setBuscaRapida(e.target.value)}
-            placeholder="Busca rápida na turma: digite o nome da empresa, CNPJ ou nome do participante..."
-            style={{
-              width: '100%',
-              padding: '0.75rem 2.5rem 0.75rem 2.75rem',
-              borderRadius: '10px',
-              border: 'none',
-              background: '#ffffff',
-              color: '#0f172a',
-              fontSize: '0.92rem',
-              fontWeight: '600',
-              outline: 'none',
-              boxSizing: 'border-box'
-            }}
-          />
-          {buscaRapida && (
-            <button
-              type="button"
-              onClick={() => setBuscaRapida('')}
-              style={{
-                position: 'absolute',
-                right: '12px',
-                top: '10px',
-                background: '#f1f5f9',
-                border: 'none',
-                borderRadius: '6px',
-                padding: '0.2rem 0.5rem',
-                fontWeight: '800',
-                color: '#475569',
-                cursor: 'pointer'
-              }}
-            >
-              ✕
-            </button>
-          )}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', background: '#FAF9F5', border: '1px solid #141413', padding: '0.6rem 0.85rem' }}>
+            <span className="material-symbols-outlined" style={{ fontSize: '1.15rem', color: '#E03E1A', flexShrink: 0 }}>search</span>
+            <input
+              type="text"
+              className="palette-search-input"
+              value={buscaRapida}
+              onChange={(e) => setBuscaRapida(e.target.value)}
+              placeholder="Busca rápida na turma: empresa, CNPJ ou nome do participante..."
+              style={{ flex: 1, border: 'none', background: 'transparent', color: '#141413', fontSize: '0.9rem', fontWeight: 500, outline: 'none' }}
+            />
+            {buscaRapida && (
+              <button
+                type="button"
+                onClick={() => setBuscaRapida('')}
+                aria-label="Limpar busca"
+                style={{ background: '#F3F2EE', border: '1px solid #141413', color: '#141413', width: '24px', height: '24px', cursor: 'pointer', fontFamily: 'var(--font-mono)', fontSize: '0.72rem', fontWeight: 600 }}
+              >
+                &times;
+              </button>
+            )}
+          </div>
 
-          {/* RESULTADOS INSTANTÂNEOS DA BUSCA */}
           {buscaRapida.trim().length > 0 && (
-            <div
-              style={{
-                marginTop: '0.6rem',
-                background: '#ffffff',
-                borderRadius: '10px',
-                border: '1px solid #cbd5e1',
-                color: '#0f172a',
-                overflow: 'hidden',
-                boxShadow: '0 12px 28px rgba(0, 0, 0, 0.25)'
-              }}
-            >
+            <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 30, background: '#FAF9F5', border: '1px solid #141413', borderTop: 'none', maxHeight: '320px', overflowY: 'auto' }}>
               {resultadosBusca.length === 0 ? (
-                <div style={{ padding: '0.9rem 1.1rem', fontSize: '0.84rem', color: '#64748b' }}>
+                <div style={{ padding: '1rem', fontFamily: 'var(--font-mono)', fontSize: '11.5px', color: '#5F5C55' }}>
                   Nenhuma empresa ou participante encontrado para "{buscaRapida}" nesta turma.
                 </div>
               ) : (
                 resultadosBusca.map((item) => (
-                  <div
-                    key={item.chave}
-                    style={{
-                      padding: '0.75rem 1.1rem',
-                      borderBottom: '1px solid #f1f5f9',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: '0.75rem',
-                      flexWrap: 'wrap'
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontWeight: '800', fontSize: '0.9rem', color: '#0f172a' }}>
+                  <div key={item.chave} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', padding: '0.75rem 0.9rem', borderBottom: '1px solid #D4D0C7' }}>
+                    <div style={{ minWidth: 0, flex: '1 1 220px' }}>
+                      <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#141413' }}>
                         {item.empresa}{' '}
                         {item.cnpj && (
-                          <span style={{ fontSize: '0.75rem', color: '#64748b', fontFamily: 'monospace', fontWeight: '600' }}>
-                            ({item.cnpj})
-                          </span>
+                          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 400, color: '#5F5C55' }}>({item.cnpj})</span>
                         )}
                       </div>
-                      <div style={{ fontSize: '0.76rem', color: '#475569' }}>
-                        {item.membros.map((m) => m.nome_participante || m.nome).join(' • ')}
+                      <div style={{ fontSize: '12px', color: '#5F5C55', marginTop: '2px' }}>
+                        {item.membros.map((m) => m.nome_participante || m.nome).join(' · ')}
                       </div>
                     </div>
-
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
                       <span
+                        className="v-stage"
                         style={{
-                          padding: '0.2rem 0.55rem',
-                          borderRadius: '6px',
-                          fontSize: '0.72rem',
-                          fontWeight: '800',
-                          background: item.almocoPago ? '#dcfce7' : item.cortesia ? '#fef3c7' : '#f1f5f9',
-                          color: item.almocoPago ? '#166534' : item.cortesia ? '#92400e' : '#475569'
+                          padding: '0.18rem 0.45rem',
+                          border: `1px solid ${item.almocoPago ? '#1A5E42' : item.cortesia ? '#C97A10' : '#D4D0C7'}`,
+                          background: item.almocoPago ? '#EBF2EE' : item.cortesia ? '#FDF5E6' : '#F3F2EE',
+                          fontSize: '10px'
                         }}
                       >
-                        {item.almocoPago ? 'Almoço Pago' : item.cortesia ? 'Cortesia' : 'Almoço Pendente'}
+                        <span className="v-stage-dot" style={{ background: item.almocoPago ? '#1A5E42' : item.cortesia ? '#C97A10' : '#8C877C' }} />
+                        {item.almocoPago ? 'Almoço Pago' : item.cortesia ? 'Cortesia' : 'Pendente'}
                       </span>
-
                       {item.mesaAlocada !== null && (
-                        <span style={{ padding: '0.2rem 0.55rem', borderRadius: '6px', fontSize: '0.72rem', fontWeight: '800', background: '#e0f2fe', color: '#0369a1' }}>
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10.5px', fontWeight: 600, padding: '0.18rem 0.45rem', border: '1px solid #141413', background: '#E9E6DD', color: '#141413' }}>
                           Mesa {item.mesaAlocada}
                         </span>
                       )}
-
                       {item.fechada && (
-                        <span style={{ padding: '0.2rem 0.55rem', borderRadius: '6px', fontSize: '0.72rem', fontWeight: '800', background: '#0f172a', color: '#fb923c' }}>
-                          Ficha Encerrada
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', fontWeight: 600, padding: '0.18rem 0.45rem', border: '1px solid #5F5C55', color: '#5F5C55', textTransform: 'uppercase' }}>
+                          Encerrada
                         </span>
                       )}
-
-                      <button
-                        type="button"
-                        onClick={() => abrirFichaEmpresa(item.idPrincipal)}
-                        style={{
-                          background: '#ff5722',
-                          color: '#ffffff',
-                          border: 'none',
-                          padding: '0.35rem 0.75rem',
-                          borderRadius: '6px',
-                          fontSize: '0.76rem',
-                          fontWeight: '800',
-                          cursor: 'pointer'
-                        }}
-                      >
+                      <button type="button" onClick={() => abrirFichaEmpresa(item.idPrincipal)} className="v-btn-secondary" style={{ padding: '0.32rem 0.65rem', fontSize: '10.5px' }}>
                         Abrir Ficha
                       </button>
                     </div>
@@ -602,289 +522,139 @@ export default function Home() {
             </div>
           )}
         </div>
-      </div>
 
-      {!isFinanceiro && Number(resumoAlcada.pendentes_comercial || 0) > 0 && (
-        <div
-          onClick={() => navigate(ROTAS_SISTEMA.approvals)}
-          style={{
-            background: '#fffbeb',
-            border: '1.5px solid #f59e0b',
-            borderRadius: '12px',
-            padding: '0.95rem 1.25rem',
-            marginBottom: '1.25rem',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: '1rem',
-            flexWrap: 'wrap',
-            cursor: 'pointer'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
-            <span className="material-symbols-outlined" style={{ color: '#d97706', fontSize: '1.5rem' }}>gavel</span>
-            <div>
-              <div style={{ fontSize: '0.88rem', fontWeight: '900', color: '#92400e' }}>
-                {resumoAlcada.pendentes_comercial} Proposta(s) Aguardando Alçada Comercial do Gestor
-              </div>
-              <div style={{ fontSize: '0.76rem', color: '#b45309' }}>
-                Exceção de desconto, entrada abaixo de 1 parcela ou condição especial aguardando aval antes do Financeiro.
-              </div>
-            </div>
-          </div>
-          <span style={{ background: '#d97706', color: '#ffffff', padding: '0.42rem 0.85rem', borderRadius: '8px', fontSize: '0.78rem', fontWeight: '800' }}>
-            Analisar Agora →
-          </span>
-        </div>
-      )}
-
-      {erro && (
-        <div style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#dc2626', padding: '0.85rem 1rem', borderRadius: '10px', marginBottom: '1.25rem', fontWeight: '600' }}>
-          {erro}
-        </div>
-      )}
-
-      {/* 2. QUATRO INDICADORES DE FLUXO DO SALÃO */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1rem', marginBottom: '1.5rem', width: '100%' }}>
-        <div
-          onClick={() => navigate(ROTAS_SISTEMA.companies)}
-          style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '1.2rem', cursor: 'pointer' }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.74rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>
-              Fichas Preenchidas (Almoço)
-            </span>
-            <span className="material-symbols-outlined" style={{ color: '#ff5722', fontSize: '1.3rem' }}>assignment_turned_in</span>
-          </div>
-          <div style={{ fontSize: '1.8rem', fontWeight: '900', color: '#0f172a', marginTop: '0.3rem' }}>
-            {carregando ? '...' : resumoSalao.fichasPreenchidasQtd}
-            <span style={{ fontSize: '0.95rem', fontWeight: '700', color: '#64748b' }}>
-              {' '}/ {resumoSalao.totalEmpresasElegiveis}
-            </span>
-          </div>
-          <div style={{ fontSize: '0.76rem', color: '#475569', marginTop: '0.2rem', fontWeight: '600' }}>
-            {resumoSalao.fichasPreenchidasQtd > 0
-              ? `${resumoSalao.fichasConcluidasQtd} concluída(s) • ${resumoSalao.emAtendimentoMesaQtd} em mesa`
-              : 'Almoço pago ou cortesia (exclui GIANTS)'}
-          </div>
-        </div>
-
-        <div
-          onClick={() => navigate(isFinanceiro ? ROTAS_SISTEMA.companies : ROTAS_SISTEMA.lunch)}
-          style={{
-            background: resumoSalao.aguardandoMesa.length > 0 ? '#fff7ed' : '#ffffff',
-            border: resumoSalao.aguardandoMesa.length > 0 ? '1.5px solid #fdba74' : '1px solid #e2e8f0',
-            borderRadius: '14px',
-            padding: '1.2rem',
-            cursor: 'pointer'
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.74rem', fontWeight: '800', color: '#c2410c', textTransform: 'uppercase' }}>
-              Fila do Salão (Sem Mesa)
-            </span>
-            <span className="material-symbols-outlined" style={{ color: '#ea580c', fontSize: '1.3rem' }}>hourglass_top</span>
-          </div>
-          <div style={{ fontSize: '1.8rem', fontWeight: '900', color: '#ff5722', marginTop: '0.3rem' }}>
-            {carregando ? '...' : resumoSalao.aguardandoMesa.length}
-          </div>
-          <div style={{ fontSize: '0.76rem', color: '#9a3412', marginTop: '0.2rem', fontWeight: '600' }}>
-            Liberados no almoço aguardando alocação
-          </div>
-        </div>
-
-        <div
-          onClick={() => navigate(isFinanceiro ? ROTAS_SISTEMA.companies : ROTAS_SISTEMA.lunch)}
-          style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '1.2rem', cursor: 'pointer' }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.74rem', fontWeight: '800', color: '#0369a1', textTransform: 'uppercase' }}>
-              Ocupação das Mesas
-            </span>
-            <span className="material-symbols-outlined" style={{ color: '#0284c7', fontSize: '1.3rem' }}>table_restaurant</span>
-          </div>
-          <div style={{ fontSize: '1.8rem', fontWeight: '900', color: '#0f172a', marginTop: '0.3rem' }}>
-            {carregando ? '...' : resumoSalao.mesasOcupadas}
-            <span style={{ fontSize: '0.95rem', fontWeight: '700', color: '#64748b' }}>
-              {' '}/ {resumoSalao.mesasTotal} mesas
-            </span>
-          </div>
-          <div style={{ fontSize: '0.76rem', color: '#475569', marginTop: '0.2rem' }}>
-            {resumoSalao.assentosOcupados} participante(s) sentado(s) agora
-          </div>
-        </div>
-
-        <div
-          onClick={() => navigate(ROTAS_SISTEMA.approvals)}
-          style={{
-            background: resumoSalao.propAlertas.length > 0 ? '#fef2f2' : '#ffffff',
-            border: resumoSalao.propAlertas.length > 0 ? '1.5px solid #fca5a5' : '1px solid #e2e8f0',
-            borderRadius: '14px',
-            padding: '1.2rem',
-            cursor: 'pointer'
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.74rem', fontWeight: '800', color: '#047857', textTransform: 'uppercase' }}>
-              Fila do Financeiro
-            </span>
-            <span className="material-symbols-outlined" style={{ color: '#059669', fontSize: '1.3rem' }}>verified</span>
-          </div>
-          <div style={{ fontSize: '1.8rem', fontWeight: '900', color: '#059669', marginTop: '0.3rem' }}>
-            {carregando ? '...' : resumoSalao.propPendentesQtd}
-            <span style={{ fontSize: '0.88rem', fontWeight: '700', color: '#64748b' }}> em análise</span>
-          </div>
-          <div style={{ fontSize: '0.76rem', color: resumoSalao.propAlertas.length > 0 ? '#b91c1c' : '#475569', marginTop: '0.2rem', fontWeight: resumoSalao.propAlertas.length > 0 ? '800' : '500' }}>
-            {resumoSalao.propAlertas.length > 0
-              ? `⚠ ${resumoSalao.propAlertas.length} proposta(s) recusada/com ressalva`
-              : 'Nenhuma pendência crítica de crédito'}
-          </div>
-        </div>
-      </div>
-
-      {/* PAINEL: PREENCHIMENTO DE FICHAS POR MOMENTO DA APLICAÇÃO */}
-      <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '1.25rem 1.35rem', marginBottom: '1.5rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
-          <div>
-            <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: '800', color: '#0f172a' }}>
-              Preenchimento de Fichas por Momento da Aplicação
-            </h2>
-            <p style={{ margin: '0.2rem 0 0', fontSize: '0.78rem', color: '#64748b' }}>
-              Ranking em tempo real de captação por momento ({resumoSalao.totalClassificadasMomento} classificadas{resumoSalao.semMomentoQtd > 0 ? ` • ${resumoSalao.semMomentoQtd} sem momento definido` : ''})
-            </p>
-          </div>
-          {resumoSalao.totalClassificadasMomento > 0 && resumoSalao.rankingMomentos[0]?.qtd > 0 && (
-            <span style={{ background: '#fff7ed', color: '#c2410c', border: '1px solid #fdba74', padding: '0.32rem 0.8rem', borderRadius: '999px', fontSize: '0.76rem', fontWeight: '800' }}>
-              🏆 Líder: {resumoSalao.rankingMomentos[0].icone} {resumoSalao.rankingMomentos[0].titulo} ({resumoSalao.rankingMomentos[0].qtd} {resumoSalao.rankingMomentos[0].qtd === 1 ? 'ficha' : 'fichas'})
-            </span>
-          )}
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0.9rem' }}>
-          {resumoSalao.rankingMomentos.map((item) => (
-            <div
-              key={item.chave}
-              style={{
-                padding: '0.95rem 1.1rem',
-                borderRadius: '11px',
-                border: item.lider ? `2px solid ${item.barra}` : '1px solid #e2e8f0',
-                background: item.lider ? '#fffaf5' : '#f8fafc'
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.45rem' }}>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', fontWeight: '800', fontSize: '0.9rem', color: '#0f172a' }}>
-                  <span>{item.icone}</span>
-                  <span>{item.titulo}</span>
-                </span>
-                {item.lider && (
-                  <span style={{ background: item.bg, color: item.cor, fontSize: '0.66rem', fontWeight: '800', padding: '0.14rem 0.45rem', borderRadius: '999px' }}>
-                    MAIOR VOLUME
-                  </span>
-                )}
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.45rem', marginBottom: '0.5rem' }}>
-                <span style={{ fontSize: '1.55rem', fontWeight: '900', color: '#0f172a' }}>{item.qtd}</span>
-                <span style={{ fontSize: '0.78rem', fontWeight: '700', color: '#64748b' }}>
-                  {item.qtd === 1 ? 'ficha' : 'fichas'} ({item.pct}%)
-                </span>
-              </div>
-
-              <div style={{ width: '100%', height: '7px', background: '#e2e8f0', borderRadius: '999px', overflow: 'hidden' }}>
-                <div
-                  style={{
-                    width: `${item.pct}%`,
-                    height: '100%',
-                    background: item.barra,
-                    borderRadius: '999px',
-                    transition: 'width 0.3s ease'
-                  }}
-                />
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* 3. ATALHOS RÁPIDOS DE 1 CLIQUE */}
-      <div style={{ marginBottom: '1.5rem' }}>
-        <h2 style={{ fontSize: '1rem', fontWeight: '800', color: '#0f172a', margin: '0 0 0.85rem' }}>
-          Acesso Rápido por Frente de Operação
-        </h2>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: '0.95rem' }}>
-          {atalhosRapidos.map((card) => (
-            <button
-              key={card.titulo}
-              type="button"
-              onClick={() => navigate(card.rota)}
-              style={{
-                background: '#ffffff',
-                border: '1px solid #e2e8f0',
-                borderRadius: '13px',
-                padding: '1.05rem 1.15rem',
-                textAlign: 'left',
-                cursor: 'pointer',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                gap: '0.65rem',
-                boxShadow: '0 1px 2px rgba(15, 23, 42, 0.03)'
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-                <div
-                  style={{
-                    width: '38px',
-                    height: '38px',
-                    borderRadius: '10px',
-                    background: card.bgIcone,
-                    color: card.cor,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}
-                >
-                  <span className="material-symbols-outlined" style={{ fontSize: '1.3rem' }}>{card.icone}</span>
-                </div>
-                <span style={{ fontSize: '0.72rem', fontWeight: '800', color: card.cor, background: card.bgIcone, padding: '0.2rem 0.55rem', borderRadius: '6px' }}>
-                  {card.badge}
-                </span>
-              </div>
-
+        {/* Alerta de alçada comercial */}
+        {!isFinanceiro && Number(resumoAlcada.pendentes_comercial || 0) > 0 && (
+          <div
+            onClick={() => navigate(ROTAS_SISTEMA.approvals)}
+            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', background: '#FBEAE6', border: '1px solid #E03E1A', borderLeft: '4px solid #E03E1A', padding: '0.85rem 1rem', cursor: 'pointer' }}
+          >
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.65rem', minWidth: 0, flex: '1 1 260px' }}>
+              <span className="material-symbols-outlined" style={{ color: '#E03E1A', fontSize: '1.2rem', marginTop: '1px' }}>gavel</span>
               <div>
-                <div style={{ fontSize: '0.98rem', fontWeight: '800', color: '#0f172a' }}>{card.titulo}</div>
-                <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '0.2rem', lineHeight: 1.35 }}>
-                  {card.subtitulo}
+                <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#141413' }}>
+                  {resumoAlcada.pendentes_comercial} proposta(s) aguardando alçada comercial do gestor
+                </div>
+                <div style={{ fontSize: '12px', color: '#5F5C55', marginTop: '2px' }}>
+                  Exceção de desconto, entrada abaixo de 1 parcela ou condição especial antes do Financeiro.
                 </div>
               </div>
-            </button>
-          ))}
-        </div>
-      </div>
+            </div>
+            <span className="v-btn-primary" style={{ padding: '0.38rem 0.72rem', fontSize: '10.5px' }}>Analisar &rarr;</span>
+          </div>
+        )}
 
-      {/* 4. RADAR DE AÇÃO IMEDIATA (FILA DE MESA + ALERTAS DO FINANCEIRO / ÚLTIMAS MOVIMENTAÇÕES) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '1.25rem' }}>
-        {/* COLUNA ESQUERDA: RADAR DE SALÃO & ATENDIMENTOS */}
-        <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '1.3rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <h3 style={{ margin: 0, fontSize: '1.02rem', fontWeight: '800', color: '#0f172a' }}>
-              Radar do Salão & Atendimentos
-            </h3>
-            <button
-              type="button"
-              onClick={() => navigate(isFinanceiro ? ROTAS_SISTEMA.companies : ROTAS_SISTEMA.lunch)}
-              style={{ background: '#fff7ed', color: '#c2410c', border: '1px solid #fdba74', padding: '0.32rem 0.7rem', borderRadius: '7px', fontSize: '0.75rem', fontWeight: '800', cursor: 'pointer' }}
-            >
-              Ir para Salão →
-            </button>
+        {erro && (
+          <div style={{ background: '#FBE9E7', border: '1px solid #C8281E', borderLeft: '4px solid #C8281E', color: '#9E1F17', padding: '0.75rem 0.95rem', fontFamily: 'var(--font-mono)', fontSize: '12px' }}>
+            {erro}
+          </div>
+        )}
+
+        {/* KPI Hero + 3 KPIs secundários */}
+        <div style={{ border: '1px solid #141413', background: '#FAF9F5' }}>
+          <div onClick={() => navigate(ROTAS_SISTEMA.companies)} style={{ padding: '1.35rem 1.4rem', borderBottom: '1px solid #141413', cursor: 'pointer' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', marginBottom: '0.65rem' }}>
+              <span className="v-label-mono"><span style={{ color: '#E03E1A' }}>01 /</span> Fichas Preenchidas (Almoço)</span>
+              <span className="v-label-mono tabular-nums" style={{ color: '#141413', fontWeight: 600 }}>
+                {carregando ? '...' : `${pctLiberadas}% da base`}
+              </span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.55rem', flexWrap: 'wrap', marginBottom: '0.9rem' }}>
+              <span className="v-kpi-hero" style={{ color: '#141413' }}>{carregando ? '—' : resumoSalao.fichasPreenchidasQtd}</span>
+              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '16px', color: '#5F5C55', fontVariantNumeric: 'tabular-nums' }}>/ {totalElegiveis} empresas</span>
+            </div>
+            <div className="v-progress-track" style={{ marginBottom: '0.6rem' }}>
+              <div className="v-progress-fill" style={{ width: `${pctLiberadas}%` }} />
+            </div>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: '#5F5C55', fontVariantNumeric: 'tabular-nums' }}>
+              {resumoSalao.fichasPreenchidasQtd > 0
+                ? `${resumoSalao.fichasConcluidasQtd} concluída(s) · ${resumoSalao.emAtendimentoMesaQtd} em mesa · exclui GIANTS`
+                : 'Almoço pago ou cortesia (exclui membros GIANTS)'}
+            </div>
           </div>
 
-          {/* Abas Rápidas */}
-          <div style={{ display: 'flex', gap: '0.3rem', background: '#f1f5f9', padding: '0.22rem', borderRadius: '9px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '1px', background: '#D4D0C7' }}>
+            <div onClick={() => navigate(isFinanceiro ? ROTAS_SISTEMA.companies : ROTAS_SISTEMA.lunch)} style={{ background: '#FAF9F5', padding: '1.05rem 1.2rem', cursor: 'pointer' }}>
+              <div className="v-label-mono" style={{ marginBottom: '0.45rem' }}><span style={{ color: '#E03E1A' }}>02 /</span> Fila Sem Mesa</div>
+              <div className="v-kpi" style={{ color: resumoSalao.aguardandoMesa.length > 0 ? '#E03E1A' : '#141413', marginBottom: '0.35rem' }}>
+                {carregando ? '—' : resumoSalao.aguardandoMesa.length}
+              </div>
+              <div style={{ fontSize: '11.5px', color: '#5F5C55' }}>Liberados aguardando alocação</div>
+            </div>
+
+            <div onClick={() => navigate(isFinanceiro ? ROTAS_SISTEMA.companies : ROTAS_SISTEMA.lunch)} style={{ background: '#FAF9F5', padding: '1.05rem 1.2rem', cursor: 'pointer' }}>
+              <div className="v-label-mono" style={{ marginBottom: '0.45rem' }}><span style={{ color: '#5F5C55' }}>03 /</span> Ocupação Mesas</div>
+              <div className="v-kpi" style={{ color: '#141413', marginBottom: '0.35rem' }}>
+                {carregando ? '—' : resumoSalao.mesasOcupadas}
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '13px', fontWeight: 500, color: '#5F5C55' }}> / {resumoSalao.mesasTotal}</span>
+              </div>
+              <div style={{ fontSize: '11.5px', color: '#5F5C55', fontVariantNumeric: 'tabular-nums' }}>{resumoSalao.assentosOcupados} participante(s) sentado(s)</div>
+            </div>
+
+            <div onClick={() => navigate(ROTAS_SISTEMA.approvals)} style={{ background: '#FAF9F5', padding: '1.05rem 1.2rem', cursor: 'pointer' }}>
+              <div className="v-label-mono" style={{ marginBottom: '0.45rem' }}><span style={{ color: '#1A5E42' }}>04 /</span> Fila Financeiro</div>
+              <div className="v-kpi" style={{ color: resumoSalao.propAlertas.length > 0 ? '#E03E1A' : '#141413', marginBottom: '0.35rem' }}>
+                {carregando ? '—' : resumoSalao.propPendentesQtd}
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 500, color: '#5F5C55' }}> em análise</span>
+              </div>
+              <div style={{ fontSize: '11.5px', color: resumoSalao.propAlertas.length > 0 ? '#C8281E' : '#5F5C55' }}>
+                {resumoSalao.propAlertas.length > 0 ? `${resumoSalao.propAlertas.length} recusada(s) / ressalva` : 'Sem pendência crítica de crédito'}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Acesso rápido */}
+        <div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
+            <h2 className="v-label-mono" style={{ margin: 0, color: '#141413', fontWeight: 600 }}>
+              <span style={{ color: '#E03E1A' }}>//</span> Acesso Rápido por Frente de Operação
+            </h2>
+            <span className="v-label-mono" style={{ fontSize: '10px' }}>{atalhosRapidos.length} módulos</span>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1px', background: '#D4D0C7', border: '1px solid #D4D0C7' }}>
+            {atalhosRapidos.map((card) => (
+              <button
+                key={card.titulo}
+                type="button"
+                onClick={() => navigate(card.rota)}
+                style={{ background: '#FAF9F5', border: 'none', padding: '0.95rem 1rem', textAlign: 'left', cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '0.7rem' }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', width: '100%' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                    <span style={{ width: '26px', height: '26px', background: '#F3F2EE', border: '1px solid #D4D0C7', borderLeft: `3px solid ${card.cor}`, color: '#141413', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <span className="material-symbols-outlined" style={{ fontSize: '1rem' }}>{card.icone}</span>
+                    </span>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: '#5F5C55', letterSpacing: '0.08em' }}>{card.codigo}</span>
+                  </div>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', padding: '0.16rem 0.42rem', background: '#F3F2EE', border: '1px solid #D4D0C7', color: '#141413', fontVariantNumeric: 'tabular-nums' }}>
+                    {card.badge}
+                  </span>
+                </div>
+                <div>
+                  <div className="v-card-title" style={{ marginBottom: '0.2rem' }}>{card.titulo}</div>
+                  <div style={{ fontSize: '12px', color: '#5F5C55', lineHeight: 1.38 }}>{card.subtitulo}</div>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Radar do Salão & Atendimentos (Ledger) */}
+        <div style={{ border: '1px solid #141413', background: '#FAF9F5' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', padding: '0.85rem 1.05rem', borderBottom: '1px solid #D4D0C7', background: '#F3F2EE' }}>
+            <h3 className="v-label-mono" style={{ margin: 0, color: '#141413', fontWeight: 600 }}>
+              <span style={{ color: '#E03E1A' }}>//</span> Radar do Salão & Atendimentos
+            </h3>
+            <button type="button" onClick={() => navigate(isFinanceiro ? ROTAS_SISTEMA.companies : ROTAS_SISTEMA.lunch)} className="v-btn-secondary" style={{ padding: '0.32rem 0.65rem', fontSize: '10.5px' }}>
+              Ir para Salão &rarr;
+            </button>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', borderBottom: '1px solid #141413', background: '#FAF9F5' }}>
             {[
-              { id: 'aguardando', label: `Aguardando Mesa (${resumoSalao.aguardandoMesa.length})` },
-              { id: 'em_mesa', label: `Em Mesa (${resumoSalao.emAtendimentoMesa.length})` },
-              { id: 'followup', label: `Follow-up (${resumoSalao.decisaoFutura.length})` }
+              { id: 'aguardando', label: 'Aguardando Mesa', count: resumoSalao.aguardandoMesa.length, cor: '#E03E1A' },
+              { id: 'em_mesa', label: 'Em Mesa', count: resumoSalao.emAtendimentoMesa.length, cor: '#1A5E42' },
+              { id: 'followup', label: 'Follow-up', count: resumoSalao.decisaoFutura.length, cor: '#C97A10' }
             ].map((aba) => {
               const ativa = abaRadarEsquerda === aba.id;
               return (
@@ -893,19 +663,28 @@ export default function Home() {
                   type="button"
                   onClick={() => setAbaRadarEsquerda(aba.id)}
                   style={{
-                    flex: 1,
+                    flex: '1 1 140px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '0.45rem',
+                    padding: '0.7rem 0.85rem',
                     border: 'none',
-                    background: ativa ? '#ffffff' : 'transparent',
-                    color: ativa ? '#ea580c' : '#475569',
-                    fontWeight: '800',
-                    fontSize: '0.74rem',
-                    padding: '0.42rem 0.35rem',
-                    borderRadius: '7px',
-                    cursor: 'pointer',
-                    boxShadow: ativa ? '0 1px 2px rgba(0,0,0,0.06)' : 'none'
+                    borderRight: '1px solid #D4D0C7',
+                    borderBottom: ativa ? `3px solid ${aba.cor}` : '3px solid transparent',
+                    background: ativa ? '#E9E6DD' : 'transparent',
+                    color: '#141413',
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: '11px',
+                    fontWeight: ativa ? 600 : 500,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em',
+                    cursor: 'pointer'
                   }}
                 >
-                  {aba.label}
+                  <span className="v-stage-dot" style={{ background: aba.cor }} />
+                  <span>{aba.label}</span>
+                  <span style={{ color: ativa ? '#141413' : '#5F5C55', fontVariantNumeric: 'tabular-nums' }}>({aba.count})</span>
                 </button>
               );
             })}
@@ -913,62 +692,26 @@ export default function Home() {
 
           {abaRadarEsquerda === 'aguardando' && (
             resumoSalao.aguardandoMesa.length === 0 ? (
-              <div style={{ background: '#f8fafc', border: '1px dashed #cbd5e1', borderRadius: '10px', padding: '1.5rem 1.25rem', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.6rem', margin: 'auto 0' }}>
-                <span className="material-symbols-outlined" style={{ fontSize: '1.75rem', color: '#94a3b8' }}>event_seat</span>
-                <div style={{ fontSize: '0.85rem', fontWeight: '700', color: '#475569' }}>
-                  Nenhuma empresa liberada aguardando mesa no momento.
-                </div>
-                <div style={{ fontSize: '0.76rem', color: '#64748b' }}>
-                  Libere o almoço de novas empresas na Base de Empresas para enviar à fila do salão.
-                </div>
-                <button
-                  type="button"
-                  onClick={() => navigate(ROTAS_SISTEMA.companies)}
-                  style={{ marginTop: '0.2rem', background: '#0f172a', color: '#ffffff', border: 'none', padding: '0.42rem 0.85rem', borderRadius: '7px', fontSize: '0.75rem', fontWeight: '800', cursor: 'pointer' }}
-                >
-                  Validar Almoço em Empresas →
-                </button>
+              <div style={{ padding: '2rem 1.25rem', textAlign: 'center' }}>
+                <span className="material-symbols-outlined" style={{ fontSize: '1.8rem', color: '#8C877C' }}>event_seat</span>
+                <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#141413', marginTop: '0.4rem' }}>Nenhuma empresa liberada aguardando mesa no momento.</div>
+                <div style={{ fontSize: '12px', color: '#5F5C55', margin: '0.25rem 0 1rem' }}>Libere o almoço de novas empresas na Base de Empresas para enviar à fila do salão.</div>
+                <button type="button" onClick={() => navigate(ROTAS_SISTEMA.companies)} className="v-btn-secondary">Validar Almoço em Empresas &rarr;</button>
               </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+              <div>
                 {resumoSalao.aguardandoMesa.slice(0, 7).map((item) => (
-                  <div
-                    key={item.chave}
-                    style={{
-                      border: '1px solid #f1f5f9',
-                      background: '#f8fafc',
-                      borderRadius: '9px',
-                      padding: '0.7rem 0.85rem',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: '0.65rem'
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontWeight: '800', fontSize: '0.88rem', color: '#0f172a' }}>{item.empresa}</div>
-                      <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                        {item.titular} {item.membros.length > 1 ? `(+ ${item.membros.length - 1} sócio)` : ''}
-                      </div>
+                  <div key={item.chave} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', padding: '0.75rem 1.05rem', borderBottom: '1px solid #D4D0C7' }}>
+                    <div style={{ minWidth: 0, flex: '1 1 200px' }}>
+                      <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#141413' }}>{item.empresa}</div>
+                      <div style={{ fontSize: '12px', color: '#5F5C55', marginTop: '2px' }}>{item.titular} {item.membros.length > 1 ? `(+ ${item.membros.length - 1} sócio)` : ''}</div>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                      <span
-                        style={{
-                          fontSize: '0.7rem',
-                          fontWeight: '800',
-                          padding: '0.18rem 0.5rem',
-                          borderRadius: '5px',
-                          background: item.almocoPago ? '#dcfce7' : '#fef3c7',
-                          color: item.almocoPago ? '#166534' : '#92400e'
-                        }}
-                      >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                      <span className="v-stage" style={{ fontSize: '10.5px' }}>
+                        <span className="v-stage-dot" style={{ background: item.almocoPago ? '#1A5E42' : '#C97A10' }} />
                         {item.almocoPago ? 'Pago' : 'Cortesia'}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => navigate(isFinanceiro ? ROTAS_SISTEMA.companies : `${ROTAS_SISTEMA.lunch}?alocarId=${item.idPrincipal}`)}
-                        style={{ background: '#0f172a', color: '#fff', border: 'none', padding: '0.32rem 0.65rem', borderRadius: '6px', fontSize: '0.74rem', fontWeight: '700', cursor: 'pointer' }}
-                      >
+                      <button type="button" onClick={() => navigate(isFinanceiro ? ROTAS_SISTEMA.companies : `${ROTAS_SISTEMA.lunch}?alocarId=${item.idPrincipal}`)} className="v-btn-primary" style={{ padding: '0.32rem 0.72rem', fontSize: '10.5px' }}>
                         Alocar
                       </button>
                     </div>
@@ -980,44 +723,20 @@ export default function Home() {
 
           {abaRadarEsquerda === 'em_mesa' && (
             resumoSalao.emAtendimentoMesa.length === 0 ? (
-              <div style={{ background: '#f8fafc', border: '1px dashed #cbd5e1', borderRadius: '10px', padding: '1.5rem 1.25rem', textAlign: 'center', color: '#64748b', fontSize: '0.84rem', margin: 'auto 0' }}>
-                Nenhuma empresa sentada nas mesas neste momento.
-              </div>
+              <div style={{ padding: '1.75rem 1.25rem', fontFamily: 'var(--font-mono)', fontSize: '11.5px', color: '#5F5C55', textAlign: 'center' }}>Nenhuma empresa sentada nas mesas neste momento.</div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', maxHeight: '340px', overflowY: 'auto' }}>
+              <div>
                 {resumoSalao.emAtendimentoMesa.slice(0, 8).map((item) => (
-                  <div
-                    key={item.chave}
-                    style={{
-                      border: '1px solid #e0f2fe',
-                      background: '#f0f9ff',
-                      borderRadius: '9px',
-                      padding: '0.68rem 0.85rem',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: '0.65rem'
-                    }}
-                  >
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: '800', fontSize: '0.87rem', color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {item.empresa}
-                      </div>
-                      <div style={{ fontSize: '0.74rem', color: '#475569' }}>
-                        {item.titular} {item.membros.length > 1 ? `(+ ${item.membros.length - 1} sócio)` : ''}
-                      </div>
+                  <div key={item.chave} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', padding: '0.75rem 1.05rem', borderBottom: '1px solid #D4D0C7' }}>
+                    <div style={{ minWidth: 0, flex: '1 1 200px' }}>
+                      <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#141413' }}>{item.empresa}</div>
+                      <div style={{ fontSize: '12px', color: '#5F5C55', marginTop: '2px' }}>{item.titular} {item.membros.length > 1 ? `(+ ${item.membros.length - 1} sócio)` : ''}</div>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0 }}>
-                      <span style={{ fontSize: '0.72rem', fontWeight: '800', padding: '0.2rem 0.52rem', borderRadius: '6px', background: '#0284c7', color: '#ffffff' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10.5px', fontWeight: 600, padding: '0.2rem 0.48rem', background: '#E9E6DD', border: '1px solid #141413', color: '#141413', fontVariantNumeric: 'tabular-nums' }}>
                         Mesa {item.mesaAlocada}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => abrirFichaEmpresa(item.idPrincipal)}
-                        style={{ background: '#ffffff', color: '#0f172a', border: '1px solid #cbd5e1', padding: '0.3rem 0.62rem', borderRadius: '6px', fontSize: '0.73rem', fontWeight: '700', cursor: 'pointer' }}
-                      >
-                        Ficha
-                      </button>
+                      <button type="button" onClick={() => abrirFichaEmpresa(item.idPrincipal)} className="v-btn-secondary" style={{ padding: '0.32rem 0.72rem', fontSize: '10.5px' }}>Ficha</button>
                     </div>
                   </div>
                 ))}
@@ -1027,98 +746,116 @@ export default function Home() {
 
           {abaRadarEsquerda === 'followup' && (
             resumoSalao.decisaoFutura.length === 0 ? (
-              <div style={{ background: '#f8fafc', border: '1px dashed #cbd5e1', borderRadius: '10px', padding: '1.5rem 1.25rem', textAlign: 'center', color: '#64748b', fontSize: '0.84rem', margin: 'auto 0' }}>
-                Nenhuma empresa marcada como Decisão Futura / Follow-up nesta turma.
-              </div>
+              <div style={{ padding: '1.75rem 1.25rem', fontFamily: 'var(--font-mono)', fontSize: '11.5px', color: '#5F5C55', textAlign: 'center' }}>Nenhuma empresa marcada como Decisão Futura / Follow-up nesta turma.</div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', maxHeight: '340px', overflowY: 'auto' }}>
+              <div>
                 {resumoSalao.decisaoFutura.slice(0, 8).map((item) => (
-                  <div
-                    key={item.chave}
-                    style={{
-                      border: '1px solid #ede9fe',
-                      background: '#f5f3ff',
-                      borderRadius: '9px',
-                      padding: '0.68rem 0.85rem',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: '0.65rem'
-                    }}
-                  >
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontWeight: '800', fontSize: '0.87rem', color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {item.empresa}
-                      </div>
-                      <div style={{ fontSize: '0.74rem', color: '#5b21b6' }}>
-                        {item.titular} • Aguardando retomada
-                      </div>
+                  <div key={item.chave} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', padding: '0.75rem 1.05rem', borderBottom: '1px solid #D4D0C7' }}>
+                    <div style={{ minWidth: 0, flex: '1 1 200px' }}>
+                      <div style={{ fontSize: '13.5px', fontWeight: 700, color: '#141413' }}>{item.empresa}</div>
+                      <div style={{ fontSize: '12px', color: '#5F5C55', marginTop: '2px' }}>{item.titular} &middot; Aguardando retomada</div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => abrirFichaEmpresa(item.idPrincipal)}
-                      style={{ background: '#6d28d9', color: '#ffffff', border: 'none', padding: '0.32rem 0.68rem', borderRadius: '6px', fontSize: '0.73rem', fontWeight: '800', cursor: 'pointer', flexShrink: 0 }}
-                    >
-                      Retomar →
-                    </button>
+                    <button type="button" onClick={() => abrirFichaEmpresa(item.idPrincipal)} className="v-btn-secondary" style={{ padding: '0.32rem 0.72rem', fontSize: '10.5px' }}>Retomar &rarr;</button>
                   </div>
                 ))}
               </div>
             )
           )}
         </div>
+      </section>
 
-        {/* COLUNA DIREITA: ALERTAS DO FINANCEIRO & ÚLTIMAS MOVIMENTAÇÕES */}
-        <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '14px', padding: '1.3rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.9rem' }}>
-            <h3 style={{ margin: 0, fontSize: '1.02rem', fontWeight: '800', color: '#0f172a' }}>
-              Alertas do Financeiro & Últimas Movimentações
-            </h3>
-            <button
-              type="button"
-              onClick={() => navigate(ROTAS_SISTEMA.approvals)}
-              style={{ background: '#f8fafc', color: '#334155', border: '1px solid #cbd5e1', padding: '0.32rem 0.7rem', borderRadius: '7px', fontSize: '0.75rem', fontWeight: '700', cursor: 'pointer' }}
-            >
-              Ver Fila →
+      {/* COLUNA DIREITA (32% OBSIDIANA #141413) */}
+      <aside className="v-split-obsidian" style={{ padding: '1.5rem 1.35rem', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+        <div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '0.6rem', marginBottom: '0.9rem', borderBottom: '1px solid #2C2C29' }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, letterSpacing: '0.07em', textTransform: 'uppercase', color: '#F3F2EE' }}>
+              <span style={{ color: '#E03E1A' }}>//</span> Funil do Evento
+            </span>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: '#8C877C', textTransform: 'uppercase' }}>Base {totalElegiveis}</span>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+            {etapasFunil.map((et) => {
+              const pct = pctFunil(et.qtd);
+              return (
+                <div key={et.idx}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.5rem', marginBottom: '0.3rem' }}>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10.5px', textTransform: 'uppercase', letterSpacing: '0.05em', color: et.gargalo ? '#E03E1A' : '#F3F2EE' }}>
+                      <span style={{ color: '#8C877C' }}>{et.idx}</span> {et.label}
+                    </span>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, color: et.gargalo ? '#E03E1A' : '#F3F2EE', fontVariantNumeric: 'tabular-nums' }}>
+                      {et.qtd} ({pct}%)
+                    </span>
+                  </div>
+                  <div className="v-funnel-track">
+                    <div className={`v-funnel-fill ${et.gargalo ? 'is-bottleneck' : ''}`} style={{ width: `${pct}%`, background: et.gargalo ? '#E03E1A' : et.cor }} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div style={{ borderTop: '1px solid #2C2C29', paddingTop: '1.25rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.85rem' }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, letterSpacing: '0.07em', textTransform: 'uppercase', color: '#F3F2EE' }}>
+              <span style={{ color: '#E03E1A' }}>//</span> Momento da Aplicação
+            </span>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: '#8C877C', fontVariantNumeric: 'tabular-nums' }}>
+              {resumoSalao.totalClassificadasMomento} classif.
+            </span>
+          </div>
+          {resumoSalao.semMomentoQtd > 0 && (
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: '#8C877C', marginBottom: '0.75rem' }}>
+              {resumoSalao.semMomentoQtd} ficha(s) ainda sem momento definido
+            </div>
+          )}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+            {resumoSalao.rankingMomentos.map((item) => (
+              <div key={item.chave} style={{ padding: '0.6rem 0.7rem', border: `1px solid ${item.lider ? '#E03E1A' : '#2C2C29'}`, background: item.lider ? '#1D1816' : '#181816' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem' }}>
+                  <span style={{ fontSize: '12px', fontWeight: 600, color: '#F3F2EE' }}>{item.icone} {item.titulo}</span>
+                  {item.lider && (
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '9.5px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#E03E1A' }}>Líder</span>
+                  )}
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontFamily: 'var(--font-mono)', fontSize: '10.5px', color: '#A39F95', marginBottom: '0.3rem', fontVariantNumeric: 'tabular-nums' }}>
+                  <span>{item.qtd} {item.qtd === 1 ? 'ficha' : 'fichas'}</span>
+                  <span style={{ color: '#F3F2EE' }}>{item.pct}%</span>
+                </div>
+                <div className="v-funnel-track" style={{ height: '6px' }}>
+                  <div className="v-funnel-fill" style={{ width: `${item.pct}%`, background: item.lider ? '#E03E1A' : '#F3F2EE' }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div style={{ borderTop: '1px solid #2C2C29', paddingTop: '1.25rem', flex: 1 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.9rem' }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, letterSpacing: '0.07em', textTransform: 'uppercase', color: '#F3F2EE' }}>
+              <span style={{ color: '#E03E1A' }}>//</span> Alertas & Feed Ao Vivo
+            </span>
+            <button type="button" onClick={() => navigate(ROTAS_SISTEMA.approvals)} className="v-btn-secondary-dark" style={{ padding: '0.26rem 0.55rem', fontSize: '10px' }}>
+              Ver Fila &rarr;
             </button>
           </div>
 
           {resumoSalao.propAlertas.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '0.85rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', marginBottom: '1rem' }}>
               {resumoSalao.propAlertas.map((alerta) => {
-                const isRecusada = ['recusada', 'recusado', 'negado'].includes(
-                  String(alerta.status_aprovacao || '').toLowerCase()
-                );
+                const isRecusada = ['recusada', 'recusado', 'negado'].includes(String(alerta.status_aprovacao || '').toLowerCase());
                 return (
-                  <div
-                    key={alerta.id}
-                    style={{
-                      background: isRecusada ? '#fef2f2' : '#fffbeb',
-                      border: isRecusada ? '1px solid #fecaca' : '1px solid #fde68a',
-                      borderRadius: '9px',
-                      padding: '0.7rem 0.85rem',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: '0.6rem'
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontSize: '0.72rem', fontWeight: '800', color: isRecusada ? '#b91c1c' : '#b45309', textTransform: 'uppercase' }}>
-                        {isRecusada ? '⚠ Crédito Recusado — Abordar Empresa' : '⚠ Aprovado com Ressalva'}
+                  <div key={alerta.id} style={{ background: '#1C1B19', border: '1px solid #2C2C29', borderLeft: `3px solid ${isRecusada ? '#E03E1A' : '#C97A10'}`, padding: '0.7rem 0.8rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.6rem' }}>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: isRecusada ? '#E03E1A' : '#E3A342' }}>
+                        {isRecusada ? 'Crédito Recusado' : 'Aprovado c/ Ressalva'}
                       </div>
-                      <div style={{ fontWeight: '800', fontSize: '0.88rem', color: '#0f172a' }}>{alerta.empresa}</div>
+                      <div style={{ fontSize: '13px', fontWeight: 700, color: '#F3F2EE', marginTop: '2px' }}>{alerta.empresa}</div>
                       {alerta.parecer_financeiro && (
-                        <div style={{ fontSize: '0.74rem', color: '#475569' }}>{alerta.parecer_financeiro}</div>
+                        <div style={{ fontSize: '11.5px', color: '#A39F95', marginTop: '3px', lineHeight: 1.35 }}>{alerta.parecer_financeiro}</div>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => abrirFichaEmpresa(alerta.id)}
-                      style={{ background: isRecusada ? '#dc2626' : '#d97706', color: '#fff', border: 'none', padding: '0.35rem 0.7rem', borderRadius: '6px', fontSize: '0.74rem', fontWeight: '800', cursor: 'pointer' }}
-                    >
-                      Ver Ficha
-                    </button>
+                    <button type="button" onClick={() => abrirFichaEmpresa(alerta.id)} className="v-btn-secondary-dark" style={{ padding: '0.28rem 0.55rem', fontSize: '10px', flexShrink: 0 }}>Ficha</button>
                   </div>
                 );
               })}
@@ -1126,71 +863,31 @@ export default function Home() {
           )}
 
           {feedAoVivo.length === 0 ? (
-            <p style={{ fontSize: '0.84rem', color: '#64748b', margin: 0 }}>
-              Nenhuma movimentação registrada nesta turma ainda.
-            </p>
+            <p style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: '#8C877C', margin: 0 }}>Nenhuma movimentação registrada nesta turma ainda.</p>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', maxHeight: '380px', overflowY: 'auto' }}>
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
               {feedAoVivo.slice(0, 12).map((ev) => {
                 const info = formatarEventoAoVivo(ev);
-              
-  useRealtimeListener(['fichas', 'propostas', 'mesas', 'turmas'], () => carregarCockpit(true));
-  return (
+                const corIcone = ['#0f172a', '#1e293b', '#334155', '#141413'].includes(String(info.cor || '').toLowerCase()) ? '#F3F2EE' : (info.cor || '#E03E1A');
+                return (
                   <div
                     key={ev.id}
                     onClick={() => navigate(isFinanceiro && (info.rota === '/lunch' || info.rota.startsWith('/interviews')) ? '/companies' : info.rota)}
-                    style={{
-                      border: '1px solid #f1f5f9',
-                      borderRadius: '9px',
-                      padding: '0.65rem 0.85rem',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'flex-start',
-                      gap: '0.65rem',
-                      cursor: 'pointer',
-                      background: '#fafafa'
-                    }}
+                    style={{ borderBottom: '1px solid #2C2C29', padding: '0.68rem 0.1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.6rem', cursor: 'pointer' }}
                   >
-                    <div style={{ display: 'flex', gap: '0.6rem', minWidth: 0, flex: 1 }}>
-                      <div
-                        style={{
-                          width: '30px',
-                          height: '30px',
-                          minWidth: '30px',
-                          borderRadius: '8px',
-                          background: info.fundo,
-                          color: info.cor,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          marginTop: '1px'
-                        }}
-                      >
-                        <span className="material-symbols-outlined" style={{ fontSize: '1.05rem' }}>{info.icone}</span>
+                    <div style={{ display: 'flex', gap: '0.55rem', minWidth: 0, flex: 1 }}>
+                      <div style={{ width: '26px', height: '26px', minWidth: '26px', border: '1px solid #2C2C29', background: '#1C1B19', color: corIcone, display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: '1px' }}>
+                        <span className="material-symbols-outlined" style={{ fontSize: '0.95rem' }}>{info.icone}</span>
                       </div>
                       <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ fontWeight: '800', fontSize: '0.82rem', color: '#0f172a', lineHeight: 1.3 }}>
-                          {info.titulo}
-                        </div>
-                        <div style={{ fontSize: '0.73rem', color: '#475569', marginTop: '0.15rem', lineHeight: 1.3 }}>
-                          {info.descricao}
-                        </div>
-                        <div style={{ fontSize: '0.67rem', color: '#94a3b8', marginTop: '0.2rem', fontWeight: '600' }}>
-                          {ev.usuario_nome ? `${ev.usuario_nome} • ` : ''}{tempoRelativo(ev.created_at)}
+                        <div style={{ fontWeight: 600, fontSize: '12.5px', color: '#F3F2EE', lineHeight: 1.3 }}>{info.titulo}</div>
+                        <div style={{ fontSize: '11.5px', color: '#A39F95', marginTop: '2px', lineHeight: 1.3 }}>{info.descricao}</div>
+                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: '#8C877C', marginTop: '3px', fontVariantNumeric: 'tabular-nums' }}>
+                          {ev.usuario_nome ? `${ev.usuario_nome} · ` : ''}{tempoRelativo(ev.created_at)}
                         </div>
                       </div>
                     </div>
-                    <span
-                      style={{
-                        fontSize: '0.68rem',
-                        fontWeight: '800',
-                        padding: '0.2rem 0.5rem',
-                        borderRadius: '6px',
-                        background: info.fundo,
-                        color: info.cor,
-                        whiteSpace: 'nowrap'
-                      }}
-                    >
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '9.5px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', padding: '0.16rem 0.4rem', border: '1px solid #2C2C29', background: '#1C1B19', color: '#F3F2EE', whiteSpace: 'nowrap', flexShrink: 0 }}>
                       {info.badge}
                     </span>
                   </div>
@@ -1199,7 +896,7 @@ export default function Home() {
             </div>
           )}
         </div>
-      </div>
+      </aside>
     </div>
   );
 }
