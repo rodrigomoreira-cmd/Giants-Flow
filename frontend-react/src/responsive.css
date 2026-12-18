@@ -1,22 +1,22 @@
-﻿/* Esconde o menu hamburguer no Desktop */
+/* Esconde o menu hambúrguer no Desktop */
 .hamburger-btn {
   display: none;
-  background: transparent;
-  border: none;
-  color: #334155;
+  background: #F3F2EE;
+  border: 1px solid #141413;
+  color: #141413;
   cursor: pointer;
-  padding: 0.25rem;
+  padding: 0.28rem;
   align-items: center;
   justify-content: center;
-  border-radius: 6px;
+  border-radius: 0;
 }
 .hamburger-btn:hover {
-  background: #f1f5f9;
+  background: #ECEAE2;
 }
 
 /* COMPORTAMENTO MOBILE */
 @media (max-width: 900px) {
-  /* Habilita o botão Hamburguer no Header */
+  /* Habilita o botão Hambúrguer no Header */
   .hamburger-btn {
     display: flex !important;
   }
@@ -28,20 +28,20 @@
     top: 0;
     bottom: 0;
     z-index: 9999;
-    transition: left 0.3s ease;
-    box-shadow: 4px 0 15px rgba(0,0,0,0.15);
+    transition: left 0.22s ease;
+    box-shadow: none;
+    border-right: 2px solid #141413 !important;
   }
   .sidebar-container.open {
     left: 0;
   }
 
-  /* Overlay escuro atrás da sidebar no mobile */
+  /* Overlay plano atrás da sidebar no mobile */
   .sidebar-overlay {
     display: none;
     position: fixed;
     inset: 0;
-    background: rgba(15, 23, 42, 0.6);
-    backdrop-filter: blur(2px);
+    background: rgba(20, 20, 19, 0.58);
     z-index: 9998;
   }
   .sidebar-overlay.open {
@@ -60,25 +60,27 @@
   header {
     padding: 0.75rem 1rem !important;
   }
-  
+
   .conteudo-pagina {
     padding: 1rem !important;
   }
 }
 
-
 /* ========================================================
    TRAVA GLOBAL ANTI-SCROLL LATERAL E AJUSTE DE GRIDS/CARDS
    ======================================================== */
-
-html, body, #root {
+html,
+body,
+#root {
   max-width: 100vw !important;
   overflow-x: hidden !important;
   margin: 0;
   padding: 0;
 }
 
-*, *::before, *::after {
+*,
+*::before,
+*::after {
   box-sizing: border-box !important;
 }
 
@@ -97,22 +99,26 @@ html, body, #root {
     gap: 1rem !important;
   }
 
-  /* Permite que Flexbox (lado a lado) quebre a linha se nÃ£o couber */
+  /* Permite que Flexbox (lado a lado) quebre a linha se não couber */
   div[style*="display: flex"] {
     flex-wrap: wrap;
   }
 
-  /* Remove larguras mÃ­nimas fixadas em pixels que quebram a tela */
-  div[style*="min-width: 3"], div[style*="min-width: 4"], 
-  div[style*="min-width: 5"], div[style*="min-width: 6"], 
-  div[style*="min-width: 7"], div[style*="min-width: 8"], 
+  /* Remove larguras mínimas fixadas em pixels que quebram a tela */
+  div[style*="min-width: 3"],
+  div[style*="min-width: 4"],
+  div[style*="min-width: 5"],
+  div[style*="min-width: 6"],
+  div[style*="min-width: 7"],
+  div[style*="min-width: 8"],
   div[style*="min-width: 9"] {
     min-width: 0 !important;
     width: 100% !important;
   }
 
-  /* Impede que modais e formulÃ¡rios ultrapassem 95% da tela */
-  div[style*="max-width: 800px"], div[style*="max-width: 600px"], 
+  /* Impede que modais e formulários ultrapassem 95% da tela */
+  div[style*="max-width: 800px"],
+  div[style*="max-width: 600px"],
   div[style*="max-width: 700px"] {
     max-width: 95vw !important;
     width: 100% !important;

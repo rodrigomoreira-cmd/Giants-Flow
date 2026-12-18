@@ -26,6 +26,7 @@ function inferirConfiguracao(mensagem, opcoes = {}, ehConfirmacao = false) {
         lower.includes('cadastrad') ||
         lower.includes('confirmad') ||
         lower.includes('registad') ||
+        lower.includes('registrad') ||
         lower.includes('alterada') ||
         lower.includes('liberad'))
     ) {
@@ -40,7 +41,7 @@ function inferirConfiguracao(mensagem, opcoes = {}, ehConfirmacao = false) {
     if (ehConfirmacao) {
       titulo = 'Confirmação Necessária';
     } else if (tipo === 'erro') {
-      titulo = 'Atenção • Não Foi Possível Concluir';
+      titulo = 'Atenção · Não Foi Possível Concluir';
     } else if (tipo === 'sucesso') {
       titulo = 'Operação Concluída';
     } else {
@@ -55,7 +56,7 @@ function inferirConfiguracao(mensagem, opcoes = {}, ehConfirmacao = false) {
     ehConfirmacao,
     textoConfirmar: opcoes.textoConfirmar || 'Confirmar',
     textoCancelar: opcoes.textoCancelar || 'Cancelar',
-    corConfirmar: opcoes.corConfirmar || (tipo === 'erro' ? '#dc2626' : '#ff5722')
+    corConfirmar: opcoes.corConfirmar || (tipo === 'erro' ? '#C8281E' : '#E03E1A')
   };
 }
 
@@ -137,6 +138,27 @@ export function SystemModalProvider({ children }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [modalAtual]);
 
+  const accentCor =
+    modalAtual?.tipo === 'erro'
+      ? '#C8281E'
+      : modalAtual?.tipo === 'sucesso'
+      ? '#1F6E3D'
+      : '#C97A10';
+
+  const headerBg =
+    modalAtual?.tipo === 'erro'
+      ? '#FBE9E7'
+      : modalAtual?.tipo === 'sucesso'
+      ? '#EDF5F0'
+      : '#FDF5E6';
+
+  const headerTexto =
+    modalAtual?.tipo === 'erro'
+      ? '#9E1F17'
+      : modalAtual?.tipo === 'sucesso'
+      ? '#15502C'
+      : '#8A5208';
+
   return (
     <>
       {children}
@@ -151,7 +173,7 @@ export function SystemModalProvider({ children }) {
             zIndex: 10050,
             display: 'flex',
             flexDirection: 'column',
-            gap: '0.55rem',
+            gap: '0.5rem',
             maxWidth: '380px',
             pointerEvents: 'none'
           }}
@@ -166,29 +188,37 @@ export function SystemModalProvider({ children }) {
                 style={{
                   pointerEvents: 'auto',
                   cursor: 'pointer',
-                  background: '#0f172a',
-                  color: '#ffffff',
-                  borderLeft: `4px solid ${isErro ? '#ef4444' : isAviso ? '#f59e0b' : '#22c55e'}`,
-                  borderRadius: '10px',
-                  padding: '0.75rem 1rem',
-                  boxShadow: '0 14px 30px -6px rgba(15, 23, 42, 0.35)',
+                  background: '#141413',
+                  color: '#FAF9F5',
+                  border: '1px solid #141413',
+                  borderLeft: `4px solid ${isErro ? '#E03E1A' : isAviso ? '#C97A10' : '#1F6E3D'}`,
+                  borderRadius: 0,
+                  padding: '0.72rem 0.95rem',
+                  boxShadow: 'none',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '0.65rem',
-                  animation: 'toastSlideIn 0.2s cubic-bezier(0.2, 0.8, 0.2, 1)'
+                  gap: '0.6rem',
+                  animation: 'toastSlideIn 0.16s ease-out'
                 }}
               >
                 <span
                   className="material-symbols-outlined"
                   style={{
-                    fontSize: '1.25rem',
-                    color: isErro ? '#f87171' : isAviso ? '#fbbf24' : '#4ade80',
+                    fontSize: '1.15rem',
+                    color: isErro ? '#F87171' : isAviso ? '#FBBF24' : '#4ADE80',
                     flexShrink: 0
                   }}
                 >
                   {isErro ? 'error' : isAviso ? 'info' : 'check_circle'}
                 </span>
-                <span style={{ fontSize: '0.84rem', fontWeight: '700', lineHeight: 1.35 }}>
+                <span
+                  style={{
+                    fontFamily: "'Space Grotesk', system-ui, sans-serif",
+                    fontSize: '0.84rem',
+                    fontWeight: 600,
+                    lineHeight: 1.35
+                  }}
+                >
                   {t.mensagem}
                 </span>
               </div>
@@ -204,8 +234,7 @@ export function SystemModalProvider({ children }) {
           style={{
             position: 'fixed',
             inset: 0,
-            background: 'rgba(15, 23, 42, 0.65)',
-            backdropFilter: 'blur(3px)',
+            background: 'rgba(20, 20, 19, 0.62)',
             zIndex: 10000,
             display: 'flex',
             alignItems: 'center',
@@ -216,49 +245,32 @@ export function SystemModalProvider({ children }) {
           <div
             onClick={(e) => e.stopPropagation()}
             style={{
-              background: '#ffffff',
-              borderRadius: '16px',
+              background: '#FAF9F5',
+              borderRadius: 0,
               width: '100%',
               maxWidth: '460px',
               overflow: 'hidden',
-              boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.35)',
-              border: '1px solid #e2e8f0',
-              animation: 'modalScaleIn 0.18s cubic-bezier(0.2, 0.8, 0.2, 1)'
+              boxShadow: 'none',
+              border: '1px solid #141413',
+              borderTop: `4px solid ${accentCor}`,
+              animation: 'modalScaleIn 0.14s ease-out'
             }}
           >
             <div
               style={{
-                padding: '1.1rem 1.35rem',
-                background:
-                  modalAtual.tipo === 'erro'
-                    ? '#fef2f2'
-                    : modalAtual.tipo === 'sucesso'
-                    ? '#f0fdf4'
-                    : '#fffbeb',
-                borderBottom:
-                  modalAtual.tipo === 'erro'
-                    ? '1px solid #fecaca'
-                    : modalAtual.tipo === 'sucesso'
-                    ? '1px solid #bbf7d0'
-                    : '1px solid #fde68a',
+                padding: '0.95rem 1.25rem',
+                background: headerBg,
+                borderBottom: '1px solid #141413',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 gap: '0.75rem'
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
                 <span
                   className="material-symbols-outlined"
-                  style={{
-                    fontSize: '1.35rem',
-                    color:
-                      modalAtual.tipo === 'erro'
-                        ? '#dc2626'
-                        : modalAtual.tipo === 'sucesso'
-                        ? '#16a34a'
-                        : '#d97706'
-                  }}
+                  style={{ fontSize: '1.25rem', color: accentCor }}
                 >
                   {modalAtual.tipo === 'erro'
                     ? 'error'
@@ -269,14 +281,11 @@ export function SystemModalProvider({ children }) {
                 <h3
                   style={{
                     margin: 0,
-                    fontSize: '1rem',
-                    fontWeight: '800',
-                    color:
-                      modalAtual.tipo === 'erro'
-                        ? '#991b1b'
-                        : modalAtual.tipo === 'sucesso'
-                        ? '#166534'
-                        : '#92400e'
+                    fontFamily: "'Space Grotesk', system-ui, sans-serif",
+                    fontSize: '0.96rem',
+                    fontWeight: 700,
+                    letterSpacing: '-0.01em',
+                    color: headerTexto
                   }}
                 >
                   {modalAtual.titulo}
@@ -286,13 +295,21 @@ export function SystemModalProvider({ children }) {
               <button
                 type="button"
                 onClick={() => fecharComResposta(false)}
+                aria-label="Fechar"
                 style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: '#64748b',
+                  background: '#FAF9F5',
+                  border: '1px solid #141413',
+                  borderRadius: 0,
+                  color: '#141413',
                   cursor: 'pointer',
-                  fontSize: '1.1rem',
-                  fontWeight: '800'
+                  width: '26px',
+                  height: '26px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontFamily: "'IBM Plex Mono', monospace",
+                  fontSize: '0.78rem',
+                  fontWeight: 600
                 }}
               >
                 ✕
@@ -301,9 +318,10 @@ export function SystemModalProvider({ children }) {
 
             <div
               style={{
-                padding: '1.3rem 1.35rem',
+                padding: '1.25rem',
+                fontFamily: "'Space Grotesk', system-ui, sans-serif",
                 fontSize: '0.9rem',
-                color: '#334155',
+                color: '#141413',
                 lineHeight: 1.55,
                 whiteSpace: 'pre-line'
               }}
@@ -313,12 +331,12 @@ export function SystemModalProvider({ children }) {
 
             <div
               style={{
-                padding: '0.9rem 1.35rem',
-                background: '#f8fafc',
-                borderTop: '1px solid #e2e8f0',
+                padding: '0.85rem 1.25rem',
+                background: '#F3F2EE',
+                borderTop: '1px solid #D8D4CB',
                 display: 'flex',
                 justifyContent: 'flex-end',
-                gap: '0.6rem'
+                gap: '0.55rem'
               }}
             >
               {modalAtual.ehConfirmacao ? (
@@ -327,13 +345,16 @@ export function SystemModalProvider({ children }) {
                     type="button"
                     onClick={() => fecharComResposta(false)}
                     style={{
-                      background: '#ffffff',
-                      color: '#475569',
-                      border: '1px solid #cbd5e1',
-                      padding: '0.55rem 1.1rem',
-                      borderRadius: '8px',
-                      fontWeight: '700',
-                      fontSize: '0.84rem',
+                      background: '#FAF9F5',
+                      color: '#141413',
+                      border: '1px solid #141413',
+                      padding: '0.52rem 1rem',
+                      borderRadius: 0,
+                      fontFamily: "'IBM Plex Mono', monospace",
+                      fontWeight: 600,
+                      fontSize: '0.72rem',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.06em',
                       cursor: 'pointer'
                     }}
                   >
@@ -344,12 +365,15 @@ export function SystemModalProvider({ children }) {
                     onClick={() => fecharComResposta(true)}
                     style={{
                       background: modalAtual.corConfirmar,
-                      color: '#ffffff',
-                      border: 'none',
-                      padding: '0.55rem 1.2rem',
-                      borderRadius: '8px',
-                      fontWeight: '800',
-                      fontSize: '0.84rem',
+                      color: '#FFFFFF',
+                      border: `1px solid ${modalAtual.corConfirmar}`,
+                      padding: '0.52rem 1.15rem',
+                      borderRadius: 0,
+                      fontFamily: "'IBM Plex Mono', monospace",
+                      fontWeight: 600,
+                      fontSize: '0.72rem',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.06em',
                       cursor: 'pointer'
                     }}
                   >
@@ -361,13 +385,16 @@ export function SystemModalProvider({ children }) {
                   type="button"
                   onClick={() => fecharComResposta(true)}
                   style={{
-                    background: '#0f172a',
-                    color: '#ffffff',
-                    border: 'none',
-                    padding: '0.55rem 1.3rem',
-                    borderRadius: '8px',
-                    fontWeight: '800',
-                    fontSize: '0.84rem',
+                    background: '#141413',
+                    color: '#FAF9F5',
+                    border: '1px solid #141413',
+                    padding: '0.52rem 1.25rem',
+                    borderRadius: 0,
+                    fontFamily: "'IBM Plex Mono', monospace",
+                    fontWeight: 600,
+                    fontSize: '0.72rem',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.06em',
                     cursor: 'pointer'
                   }}
                 >

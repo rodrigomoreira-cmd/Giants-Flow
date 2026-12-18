@@ -36,55 +36,73 @@ export default function Header() {
   return (
     <header
       style={{
-        background: '#ffffff',
-        borderBottom: turmaEncerrada ? '2px solid #f59e0b' : '1px solid #e2e8f0',
-        padding: '0.75rem 2rem',
+        background: '#FAF9F5',
+        borderBottom: turmaEncerrada ? '2px solid #C97A10' : '1px solid #141413',
+        padding: '0.68rem 1.5rem',
+        minHeight: '64px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        gap: '1rem',
+        gap: '0.85rem',
         flexWrap: 'wrap',
         position: 'sticky',
         top: 0,
         zIndex: 10,
-        boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
+        boxShadow: 'none'
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
-        <button className="hamburger-btn" onClick={toggleMenu} title="Menu Principal">
-          <span className="material-symbols-outlined" style={{ fontSize: '1.5rem' }}>menu</span>
-        </button>
-        <span
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', minWidth: 0, flex: '1 1 320px' }}>
+        <button
+          className="hamburger-btn"
+          onClick={toggleMenu}
+          title="Menu Principal"
           style={{
-            fontSize: '0.8rem',
-            fontWeight: 700,
-            color: '#64748b',
-            textTransform: 'uppercase',
-            letterSpacing: '0.05em'
+            borderRadius: 0,
+            border: '1px solid #141413',
+            background: '#F3F2EE',
+            color: '#141413'
           }}
         >
-          Turma Operacional:
+          <span className="material-symbols-outlined" style={{ fontSize: '1.35rem' }}>menu</span>
+        </button>
+
+        <span
+          style={{
+            fontFamily: "'IBM Plex Mono', monospace",
+            fontSize: '0.66rem',
+            fontWeight: 600,
+            color: '#6B665D',
+            textTransform: 'uppercase',
+            letterSpacing: '0.08em',
+            whiteSpace: 'nowrap'
+          }}
+        >
+          <span style={{ color: '#E03E1A' }}>//</span> Turma Operacional
         </span>
+
         <select
           value={String(turmaSelecionada || '')}
           onChange={(e) => mudarTurma(e.target.value)}
           disabled={carregandoTurmas || turmasVisiveis.length === 0}
           style={{
-            padding: '0.5rem 1rem',
-            borderRadius: '8px',
-            border: turmaEncerrada ? '1.5px solid #f59e0b' : '1px solid #cbd5e1',
-            background: turmaEncerrada ? '#fffbeb' : '#f8fafc',
-            color: '#0f172a',
+            padding: '0.45rem 0.75rem',
+            borderRadius: 0,
+            border: turmaEncerrada ? '1px solid #C97A10' : '1px solid #141413',
+            background: turmaEncerrada ? '#FDF5E6' : '#F3F2EE',
+            color: '#141413',
+            fontFamily: "'Space Grotesk', system-ui, sans-serif",
             fontWeight: 600,
-            fontSize: '0.88rem',
+            fontSize: '0.84rem',
             outline: 'none',
             cursor: 'pointer',
-            minWidth: '340px'
+            minWidth: 'min(260px, 100%)',
+            maxWidth: '420px',
+            flex: '0 1 340px'
           }}
         >
           {turmasVisiveis.map((t) => (
             <option key={t.id} value={String(t.id)}>
-              {t.ativa ? '🟢 ' : '⚪ [ENCERRADA] '}
+              {t.ativa ? '● ' : '○ [ENCERRADA] '}
               {t.codigo ? `[${t.codigo}] ` : ''}
               {t.nome}
             </option>
@@ -97,28 +115,35 @@ export default function Header() {
               display: 'inline-flex',
               alignItems: 'center',
               gap: '0.5rem',
-              background: '#fef3c7',
-              border: '1px solid #f59e0b',
-              color: '#92400e',
-              padding: '0.32rem 0.7rem',
-              borderRadius: '8px',
-              fontSize: '0.76rem',
-              fontWeight: '800'
+              background: '#FDF5E6',
+              border: '1px solid #C97A10',
+              borderLeft: '3px solid #C97A10',
+              color: '#8A5208',
+              padding: '0.32rem 0.65rem',
+              borderRadius: 0,
+              fontFamily: "'IBM Plex Mono', monospace",
+              fontSize: '0.67rem',
+              fontWeight: 600,
+              textTransform: 'uppercase',
+              letterSpacing: '0.05em'
             }}
           >
-            <span>🔒 Turma Desativada (Somente Consulta)</span>
+            <span>Turma desativada · Somente consulta</span>
             {isAdmin && (
               <button
                 type="button"
                 onClick={() => navigate('/admin/cohorts')}
                 style={{
-                  background: '#92400e',
-                  color: '#ffffff',
-                  border: 'none',
-                  padding: '0.18rem 0.5rem',
-                  borderRadius: '5px',
-                  fontSize: '0.7rem',
-                  fontWeight: '800',
+                  background: '#141413',
+                  color: '#FAF9F5',
+                  border: '1px solid #141413',
+                  padding: '0.18rem 0.45rem',
+                  borderRadius: 0,
+                  fontFamily: "'IBM Plex Mono', monospace",
+                  fontSize: '0.64rem',
+                  fontWeight: 600,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
                   cursor: 'pointer'
                 }}
               >
@@ -129,7 +154,7 @@ export default function Header() {
         )}
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
         <button
           type="button"
           onClick={() => setPaletaAberta(true)}
@@ -137,51 +162,87 @@ export default function Header() {
           style={{
             display: 'inline-flex',
             alignItems: 'center',
-            gap: '0.5rem',
-            background: '#f8fafc',
-            border: '1px solid #cbd5e1',
-            borderRadius: '8px',
-            padding: '0.38rem 0.75rem',
-            color: '#475569',
-            fontSize: '0.78rem',
-            fontWeight: '700',
+            gap: '0.45rem',
+            background: '#F3F2EE',
+            border: '1px solid #D8D4CB',
+            borderRadius: 0,
+            padding: '0.38rem 0.7rem',
+            color: '#141413',
+            fontFamily: "'IBM Plex Mono', monospace",
+            fontSize: '0.7rem',
+            fontWeight: 500,
+            textTransform: 'uppercase',
+            letterSpacing: '0.05em',
             cursor: 'pointer'
           }}
         >
-          <span className="material-symbols-outlined" style={{ fontSize: '1.05rem', color: '#ff5722' }}>search</span>
-          <span>Buscar...</span>
-          <kbd style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '5px', padding: '0.05rem 0.38rem', fontSize: '0.68rem', fontWeight: '800', color: '#64748b' }}>
+          <span className="material-symbols-outlined" style={{ fontSize: '1rem', color: '#E03E1A' }}>search</span>
+          <span>Buscar</span>
+          <kbd
+            style={{
+              background: '#FAF9F5',
+              border: '1px solid #D8D4CB',
+              borderRadius: 0,
+              padding: '0.06rem 0.35rem',
+              fontFamily: "'IBM Plex Mono', monospace",
+              fontSize: '0.64rem',
+              fontWeight: 600,
+              color: '#6B665D'
+            }}
+          >
             Ctrl+K
           </kbd>
         </button>
 
         <NotificationBell />
+
         {turmaAtual?.codigo && (
           <span
             style={{
-              background: '#fff7ed',
-              color: '#c2410c',
-              border: '1px solid #fed7aa',
-              padding: '0.28rem 0.65rem',
-              borderRadius: '999px',
-              fontSize: '0.74rem',
-              fontWeight: 800
+              background: '#FBEAE6',
+              color: '#E03E1A',
+              border: '1px solid #E03E1A',
+              padding: '0.28rem 0.55rem',
+              borderRadius: 0,
+              fontFamily: "'IBM Plex Mono', monospace",
+              fontSize: '0.67rem',
+              fontWeight: 600,
+              fontVariantNumeric: 'tabular-nums',
+              letterSpacing: '0.05em',
+              textTransform: 'uppercase'
             }}
           >
             ID #{turmaAtual.id}
           </span>
         )}
+
         <span
           style={{
-            background: '#f1f5f9',
-            color: '#475569',
-            padding: '0.3rem 0.75rem',
-            borderRadius: '999px',
-            fontSize: '0.75rem',
-            fontWeight: 600
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.4rem',
+            background: turmaEncerrada ? '#FDF5E6' : '#EDF5F0',
+            border: turmaEncerrada ? '1px solid #C97A10' : '1px solid #1F6E3D',
+            color: turmaEncerrada ? '#8A5208' : '#1F6E3D',
+            padding: '0.28rem 0.6rem',
+            borderRadius: 0,
+            fontFamily: "'IBM Plex Mono', monospace",
+            fontSize: '0.67rem',
+            fontWeight: 600,
+            letterSpacing: '0.06em',
+            textTransform: 'uppercase'
           }}
         >
-          Ambiente Local (PostgreSQL)
+          <span
+            aria-hidden="true"
+            style={{
+              display: 'inline-block',
+              width: '6px',
+              height: '6px',
+              background: turmaEncerrada ? '#C97A10' : '#1F6E3D'
+            }}
+          />
+          {turmaEncerrada ? 'Somente Consulta' : 'Turma Ativa'}
         </span>
       </div>
       <CommandPalette aberto={paletaAberta} aoFechar={() => setPaletaAberta(false)} />

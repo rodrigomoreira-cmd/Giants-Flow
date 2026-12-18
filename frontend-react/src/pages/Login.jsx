@@ -109,17 +109,69 @@ export function AuthCallbackPopup() {
   }, []);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', height: '100vh', alignItems: 'center', justifyContent: 'center', fontFamily: 'sans-serif', color: '#475569', padding: '1.5rem', textAlign: 'center' }}>
-      <div>{concluido ? 'Autenticação concluída! Você já pode fechar esta janela.' : 'Concluindo autenticação corporativa...'}</div>
-      {concluido && (
-        <button
-          type="button"
-          onClick={() => window.close()}
-          style={{ background: '#0f172a', color: '#fff', border: 'none', padding: '0.65rem 1.2rem', borderRadius: '8px', cursor: 'pointer', fontWeight: 600 }}
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '1rem',
+        height: '100vh',
+        alignItems: 'center',
+        justifyContent: 'center',
+        background: '#F3F2EE',
+        fontFamily: "'Space Grotesk', system-ui, sans-serif",
+        color: '#141413',
+        padding: '1.5rem',
+        textAlign: 'center'
+      }}
+    >
+      <div
+        style={{
+          background: '#FAF9F5',
+          border: '1px solid #141413',
+          borderTop: '4px solid #E03E1A',
+          padding: '2rem 1.75rem',
+          maxWidth: '380px',
+          width: '100%'
+        }}
+      >
+        <div
+          style={{
+            fontFamily: "'IBM Plex Mono', monospace",
+            fontSize: '0.64rem',
+            fontWeight: 600,
+            color: '#6B665D',
+            textTransform: 'uppercase',
+            letterSpacing: '0.08em',
+            marginBottom: '0.75rem'
+          }}
         >
-          Fechar janela
-        </button>
-      )}
+          <span style={{ color: '#E03E1A' }}>//</span> Autenticação OAuth
+        </div>
+        <div style={{ fontSize: '0.94rem', fontWeight: 500, lineHeight: 1.5, marginBottom: concluido ? '1.25rem' : 0 }}>
+          {concluido ? 'Autenticação concluída. Você já pode fechar esta janela.' : 'Concluindo autenticação corporativa...'}
+        </div>
+        {concluido && (
+          <button
+            type="button"
+            onClick={() => window.close()}
+            style={{
+              background: '#141413',
+              color: '#FAF9F5',
+              border: '1px solid #141413',
+              padding: '0.62rem 1.2rem',
+              borderRadius: 0,
+              cursor: 'pointer',
+              fontFamily: "'IBM Plex Mono', monospace",
+              fontSize: '0.7rem',
+              fontWeight: 600,
+              textTransform: 'uppercase',
+              letterSpacing: '0.06em'
+            }}
+          >
+            Fechar janela
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -264,22 +316,123 @@ export default function Login() {
   };
 
   return (
-    <div style={{ display: 'flex', height: '100vh', width: '100vw', alignItems: 'center', justifyContent: 'center', background: '#f8fafc', padding: '1rem', boxSizing: 'border-box' }}>
-      <div style={{ background: '#fff', padding: '3rem 2.25rem', borderRadius: '20px', boxShadow: '0 14px 35px rgba(15, 23, 42, 0.08)', width: '100%', maxWidth: '420px', textAlign: 'center', border: '1px solid #e2e8f0' }}>
-        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.25rem' }}>
-          <div style={{ width: '60px', height: '60px', background: 'linear-gradient(135deg, #ff5722 0%, #ff7043 100%)', borderRadius: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', boxShadow: '0 6px 16px rgba(255, 87, 34, 0.32)' }}>
-            <span className="material-symbols-outlined" style={{ fontSize: '2.1rem' }}>filter_alt</span>
+    <div
+      style={{
+        display: 'flex',
+        height: '100vh',
+        width: '100vw',
+        alignItems: 'center',
+        justifyContent: 'center',
+        background: '#F3F2EE',
+        padding: '1rem',
+        boxSizing: 'border-box'
+      }}
+    >
+      <div
+        style={{
+          background: '#FAF9F5',
+          padding: '2.5rem 2.25rem',
+          borderRadius: 0,
+          boxShadow: 'none',
+          width: '100%',
+          maxWidth: '430px',
+          textAlign: 'left',
+          border: '1px solid #141413',
+          borderTop: '4px solid #E03E1A'
+        }}
+      >
+        <div
+          style={{
+            fontFamily: "'IBM Plex Mono', monospace",
+            fontSize: '0.64rem',
+            fontWeight: 600,
+            color: '#6B665D',
+            textTransform: 'uppercase',
+            letterSpacing: '0.09em',
+            marginBottom: '1.25rem'
+          }}
+        >
+          <span style={{ color: '#E03E1A' }}>//</span> Acesso Restrito · Operação
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', marginBottom: '1.5rem' }}>
+          <div
+            style={{
+              width: '48px',
+              height: '48px',
+              background: '#141413',
+              border: '1px solid #141413',
+              borderRadius: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#E03E1A',
+              flexShrink: 0
+            }}
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: '1.65rem' }}>rocket_launch</span>
+          </div>
+          <div>
+            <h1
+              style={{
+                fontFamily: "'Space Grotesk', system-ui, sans-serif",
+                fontSize: '1.65rem',
+                color: '#141413',
+                margin: 0,
+                fontWeight: 700,
+                letterSpacing: '-0.03em',
+                lineHeight: 1.05
+              }}
+            >
+              GIANTS<span style={{ color: '#E03E1A' }}>.</span>
+            </h1>
+            <span
+              style={{
+                fontFamily: "'IBM Plex Mono', monospace",
+                fontSize: '0.64rem',
+                fontWeight: 500,
+                color: '#6B665D',
+                textTransform: 'uppercase',
+                letterSpacing: '0.08em'
+              }}
+            >
+              Flow · Grupo Acelerador
+            </span>
           </div>
         </div>
 
-        <h1 style={{ fontSize: '1.6rem', color: '#0f172a', marginBottom: '0.4rem', fontWeight: '800', letterSpacing: '-0.02em' }}>GIANTS Flow</h1>
-        <p style={{ color: '#64748b', fontSize: '0.92rem', marginBottom: '2rem', lineHeight: 1.5 }}>
-          Acesso exclusivo para colaboradores<br />
-          <strong style={{ color: '#334155' }}>@grupoacelerador.com.br</strong>
-        </p>
+        <div style={{ borderTop: '1px solid #D8D4CB', paddingTop: '1.25rem', marginBottom: '1.5rem' }}>
+          <p
+            style={{
+              fontFamily: "'Space Grotesk', system-ui, sans-serif",
+              color: '#6B665D',
+              fontSize: '0.9rem',
+              margin: 0,
+              lineHeight: 1.5
+            }}
+          >
+            Acesso exclusivo para colaboradores do domínio{' '}
+            <strong style={{ color: '#141413', fontFamily: "'IBM Plex Mono', monospace", fontSize: '0.82rem' }}>
+              @grupoacelerador.com.br
+            </strong>
+          </p>
+        </div>
 
         {erro && (
-          <div style={{ background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca', padding: '0.75rem 0.9rem', borderRadius: '10px', fontSize: '0.84rem', marginBottom: '1.25rem', textAlign: 'left', lineHeight: 1.4 }}>
+          <div
+            style={{
+              background: '#FBE9E7',
+              color: '#9E1F17',
+              border: '1px solid #C8281E',
+              borderLeft: '3px solid #C8281E',
+              padding: '0.72rem 0.85rem',
+              borderRadius: 0,
+              fontSize: '0.82rem',
+              marginBottom: '1.25rem',
+              textAlign: 'left',
+              lineHeight: 1.45
+            }}
+          >
             {erro}
           </div>
         )}
@@ -294,20 +447,21 @@ export default function Login() {
             alignItems: 'center',
             justifyContent: 'center',
             gap: '0.75rem',
-            background: '#0f172a',
-            color: '#fff',
-            border: 'none',
-            padding: '0.95rem 1.25rem',
-            borderRadius: '12px',
-            fontSize: '0.95rem',
-            fontWeight: '700',
+            background: '#141413',
+            color: '#FAF9F5',
+            border: '1px solid #141413',
+            padding: '0.92rem 1.2rem',
+            borderRadius: 0,
+            fontFamily: "'Space Grotesk', system-ui, sans-serif",
+            fontSize: '0.92rem',
+            fontWeight: 600,
             cursor: carregando ? 'not-allowed' : 'pointer',
-            opacity: carregando ? 0.75 : 1,
-            boxShadow: '0 4px 12px rgba(15, 23, 42, 0.18)',
-            transition: 'transform 0.15s ease, opacity 0.15s ease'
+            opacity: carregando ? 0.72 : 1,
+            boxShadow: 'none',
+            transition: 'opacity 0.14s ease, background-color 0.14s ease'
           }}
         >
-          <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
             <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
             <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
             <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
@@ -316,9 +470,23 @@ export default function Login() {
           {carregando ? 'Aguardando seleção no modal...' : 'Entrar com Google Corporativo'}
         </button>
 
-        <p style={{ marginTop: '1.5rem', fontSize: '0.78rem', color: '#94a3b8' }}>
-          Autenticação em janela segura • Grupo Acelerador
-        </p>
+        <div
+          style={{
+            marginTop: '1.5rem',
+            paddingTop: '0.9rem',
+            borderTop: '1px solid #D8D4CB',
+            display: 'flex',
+            justifyContent: 'space-between',
+            fontFamily: "'IBM Plex Mono', monospace",
+            fontSize: '0.62rem',
+            color: '#6B665D',
+            textTransform: 'uppercase',
+            letterSpacing: '0.06em'
+          }}
+        >
+          <span>Autenticação em janela segura</span>
+          <span style={{ color: '#141413' }}>VÉRTICE.</span>
+        </div>
       </div>
     </div>
   );

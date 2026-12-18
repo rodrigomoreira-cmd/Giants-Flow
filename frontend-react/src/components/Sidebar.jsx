@@ -7,7 +7,7 @@ import { useTurma } from '../context/TurmaContext';
 const formatarNomeCurto = (nomeCompleto) => {
   const partes = String(nomeCompleto || '')
     .trim()
-    .split(/s+/)
+    .split(/\s+/)
     .filter(Boolean);
   if (partes.length === 0) return 'Operador';
   if (partes.length === 1) return partes[0];
@@ -17,11 +17,20 @@ const formatarNomeCurto = (nomeCompleto) => {
 const obterIniciais = (nomeCompleto) => {
   const partes = String(nomeCompleto || '')
     .trim()
-    .split(/s+/)
+    .split(/\s+/)
     .filter(Boolean);
   if (partes.length === 0) return 'OP';
   if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
   return `${partes[0][0]}${partes[partes.length - 1][0]}`.toUpperCase();
+};
+
+const lerSessaoSegura = () => {
+  try {
+    const sessaoRaw = localStorage.getItem('sessao_operador');
+    return sessaoRaw ? JSON.parse(sessaoRaw) : null;
+  } catch {
+    return null;
+  }
 };
 
 export default function Sidebar() {
@@ -29,8 +38,7 @@ export default function Sidebar() {
   const { turmaSelecionada } = useTurma();
 
   // Sessão e identificação de perfil
-  const sessaoRaw = localStorage.getItem('sessao_operador');
-  const sessao = sessaoRaw ? JSON.parse(sessaoRaw) : null;
+  const sessao = lerSessaoSegura();
   const usuario = sessao?.usuario || sessao || {};
   const papel = (usuario.papel || sessao?.papel || 'ENTREVISTADOR').toUpperCase();
   const isAdmin = papel === 'ADMIN';
@@ -168,16 +176,19 @@ export default function Sidebar() {
       display: 'flex',
       alignItems: 'center',
       justifyContent: isSidebarCollapsed ? 'center' : 'space-between',
-      gap: isSidebarCollapsed ? 0 : '0.65rem',
-      padding: isSidebarCollapsed ? '0.68rem 0' : '0.62rem 0.85rem',
-      borderRadius: '9px',
+      gap: isSidebarCollapsed ? 0 : '0.6rem',
+      padding: isSidebarCollapsed ? '0.65rem 3px 0.65rem 0' : '0.58rem 0.72rem',
+      borderRadius: 0,
+      borderLeft: ativo ? '3px solid #E03E1A' : '3px solid transparent',
       textDecoration: 'none',
-      fontWeight: '700',
-      fontSize: '0.85rem',
-      color: ativo ? '#fff' : '#334155',
-      background: ativo ? '#ff5722' : 'transparent',
-      transition: 'all 0.16s ease',
-      marginBottom: '0.22rem'
+      fontFamily: "'Space Grotesk', system-ui, sans-serif",
+      fontWeight: ativo ? 700 : 500,
+      fontSize: '0.84rem',
+      letterSpacing: '-0.01em',
+      color: ativo ? '#FAF9F5' : '#141413',
+      background: ativo ? '#141413' : 'transparent',
+      transition: 'background-color 0.14s ease, color 0.14s ease',
+      marginBottom: '0.12rem'
     };
   };
 
@@ -219,10 +230,31 @@ export default function Sidebar() {
     }).catch(() => {});
   }, []);
 
-  const larguraSidebar = isSidebarCollapsed ? '72px' : '242px';
-  const nomeCompletoUsuario = usuario.nome || 'Rodrigo Moreira';
+  const larguraSidebar = isSidebarCollapsed ? '72px' : '244px';
+  const nomeCompletoUsuario = usuario.nome || 'Operador';
   const nomeCurtoUsuario = formatarNomeCurto(nomeCompletoUsuario);
   const iniciaisUsuario = obterIniciais(nomeCompletoUsuario);
+
+  const renderSectionLabel = (index, title) => {
+    if (isSidebarCollapsed) return null;
+    return (
+      <span
+        style={{
+          display: 'block',
+          fontFamily: "'IBM Plex Mono', monospace",
+          fontSize: '0.62rem',
+          fontWeight: 600,
+          color: '#6B665D',
+          letterSpacing: '0.08em',
+          textTransform: 'uppercase',
+          marginBottom: '0.4rem',
+          paddingLeft: '0.6rem'
+        }}
+      >
+        <span style={{ color: '#E03E1A' }}>{index} /</span> {title}
+      </span>
+    );
+  };
 
   const renderItemMenu = (item) => {
     const ativo = isRotaAtiva(item.path);
@@ -237,10 +269,14 @@ export default function Sidebar() {
         to={item.path}
         onClick={closeMenu}
         title={tooltip}
+        aria-current={ativo ? 'page' : undefined}
         style={linkEstilo(item.path)}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', minWidth: 0 }}>
-          <span className="material-symbols-outlined" style={{ fontSize: '1.2rem', flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', minWidth: 0 }}>
+          <span
+            className="material-symbols-outlined"
+            style={{ fontSize: '1.15rem', flexShrink: 0, color: ativo ? '#E03E1A' : '#6B665D' }}
+          >
             {item.icon}
           </span>
           {!isSidebarCollapsed && (
@@ -253,13 +289,15 @@ export default function Sidebar() {
         {!isSidebarCollapsed && temBadge && (
           <span
             style={{
-              background: ativo ? 'rgba(255,255,255,0.24)' : '#fff7ed',
-              color: ativo ? '#ffffff' : '#c2410c',
-              border: ativo ? '1px solid rgba(255,255,255,0.35)' : '1px solid #fed7aa',
-              fontSize: '0.69rem',
-              fontWeight: '800',
-              padding: '0.06rem 0.44rem',
-              borderRadius: '999px',
+              background: ativo ? '#E03E1A' : '#FBEAE6',
+              color: ativo ? '#FFFFFF' : '#E03E1A',
+              border: '1px solid #E03E1A',
+              fontFamily: "'IBM Plex Mono', monospace",
+              fontSize: '0.66rem',
+              fontWeight: 600,
+              fontVariantNumeric: 'tabular-nums',
+              padding: '0.04rem 0.38rem',
+              borderRadius: 0,
               lineHeight: 1.35,
               flexShrink: 0
             }}
@@ -272,20 +310,22 @@ export default function Sidebar() {
           <span
             style={{
               position: 'absolute',
-              top: '5px',
-              right: '11px',
+              top: '4px',
+              right: '8px',
               minWidth: '16px',
               height: '16px',
-              padding: '0 4px',
-              borderRadius: '999px',
-              background: ativo ? '#0f172a' : '#ff5722',
-              color: '#ffffff',
-              fontSize: '0.62rem',
-              fontWeight: '900',
+              padding: '0 3px',
+              borderRadius: 0,
+              background: '#E03E1A',
+              color: '#FFFFFF',
+              fontFamily: "'IBM Plex Mono', monospace",
+              fontSize: '0.6rem',
+              fontWeight: 700,
+              fontVariantNumeric: 'tabular-nums',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              border: '1.5px solid #ffffff'
+              border: '1px solid #FAF9F5'
             }}
           >
             {item.badge}
@@ -305,8 +345,8 @@ export default function Sidebar() {
         style={{
           width: larguraSidebar,
           minWidth: larguraSidebar,
-          background: '#ffffff',
-          borderRight: '1px solid #e2e8f0',
+          background: '#FAF9F5',
+          borderRight: '1px solid #141413',
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'space-between',
@@ -314,11 +354,12 @@ export default function Sidebar() {
           boxSizing: 'border-box',
           overflowY: 'auto',
           overflowX: 'hidden',
-          transition: 'width 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), min-width 0.2s cubic-bezier(0.2, 0.8, 0.2, 1)'
+          boxShadow: 'none',
+          transition: 'width 0.18s ease, min-width 0.18s ease'
         }}
       >
         {/* Topo e Menus */}
-        <div style={{ padding: isSidebarCollapsed ? '1.15rem 0.55rem' : '1.25rem 0.85rem' }}>
+        <div style={{ padding: isSidebarCollapsed ? '0.9rem 0.45rem' : '1rem 0.7rem' }}>
           {/* Identidade do Sistema + Botão Retrátil */}
           <div
             style={{
@@ -326,34 +367,59 @@ export default function Sidebar() {
               flexDirection: isSidebarCollapsed ? 'column' : 'row',
               alignItems: 'center',
               justifyContent: isSidebarCollapsed ? 'center' : 'space-between',
-              gap: isSidebarCollapsed ? '0.55rem' : '0.5rem',
-              marginBottom: '1.45rem',
-              paddingLeft: isSidebarCollapsed ? 0 : '0.35rem'
+              gap: '0.5rem',
+              marginBottom: '1.25rem',
+              paddingBottom: '0.9rem',
+              borderBottom: '1px solid #141413',
+              paddingLeft: isSidebarCollapsed ? 0 : '0.2rem'
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.58rem', minWidth: 0 }}>
               <div
                 style={{
-                  width: '34px',
-                  height: '34px',
-                  borderRadius: '9px',
-                  background: '#ff5722',
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: 0,
+                  background: '#141413',
+                  border: '1px solid #141413',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: '#fff',
-                  flexShrink: 0,
-                  boxShadow: '0 2px 6px rgba(255,87,34,0.28)'
+                  color: '#E03E1A',
+                  flexShrink: 0
                 }}
               >
-                <span className="material-symbols-outlined" style={{ fontSize: '1.2rem' }}>rocket_launch</span>
+                <span className="material-symbols-outlined" style={{ fontSize: '1.1rem' }}>rocket_launch</span>
               </div>
               {!isSidebarCollapsed && (
                 <div style={{ minWidth: 0 }}>
-                  <h2 style={{ fontSize: '0.98rem', fontWeight: '800', color: '#0f172a', margin: 0, letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}>
-                    GIANTS Flow
+                  <h2
+                    style={{
+                      fontFamily: "'Space Grotesk', system-ui, sans-serif",
+                      fontSize: '1.02rem',
+                      fontWeight: 700,
+                      color: '#141413',
+                      margin: 0,
+                      letterSpacing: '-0.03em',
+                      lineHeight: 1.05,
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
+                    GIANTS<span style={{ color: '#E03E1A' }}>.</span>
                   </h2>
-                  <span style={{ fontSize: '0.69rem', color: '#64748b', fontWeight: '600', display: 'block', whiteSpace: 'nowrap' }}>
+                  <span
+                    style={{
+                      fontFamily: "'IBM Plex Mono', monospace",
+                      fontSize: '0.6rem',
+                      color: '#6B665D',
+                      fontWeight: 500,
+                      display: 'block',
+                      whiteSpace: 'nowrap',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.07em',
+                      marginTop: '2px'
+                    }}
+                  >
                     Grupo Acelerador
                   </span>
                 </div>
@@ -365,12 +431,12 @@ export default function Sidebar() {
               onClick={toggleSidebarCollapsed}
               title={isSidebarCollapsed ? 'Expandir menu lateral' : 'Recolher menu lateral'}
               style={{
-                width: isSidebarCollapsed ? '36px' : '28px',
-                height: '28px',
-                borderRadius: '7px',
-                border: '1px solid #e2e8f0',
-                background: '#f8fafc',
-                color: '#475569',
+                width: isSidebarCollapsed ? '34px' : '26px',
+                height: '26px',
+                borderRadius: 0,
+                border: '1px solid #141413',
+                background: '#F3F2EE',
+                color: '#141413',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -378,59 +444,48 @@ export default function Sidebar() {
                 flexShrink: 0
               }}
             >
-              <span className="material-symbols-outlined" style={{ fontSize: '1.05rem' }}>
+              <span className="material-symbols-outlined" style={{ fontSize: '1rem' }}>
                 {isSidebarCollapsed ? 'chevron_right' : 'chevron_left'}
               </span>
             </button>
           </div>
 
           {/* Bloco 1: Visão Executiva */}
-          <div style={{ marginBottom: '1.1rem' }}>
-            {!isSidebarCollapsed && (
-              <span style={{ display: 'block', fontSize: '0.67rem', fontWeight: '800', color: '#94a3b8', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: '0.4rem', paddingLeft: '0.45rem' }}>
-                Visão Geral
-              </span>
-            )}
+          <div style={{ marginBottom: '1rem' }}>
+            {renderSectionLabel('01', 'Visão Geral')}
             <nav>{menuVisao.map(renderItemMenu)}</nav>
           </div>
 
           {/* Bloco 2: Jornada Operacional do Evento */}
-          <div style={{ marginBottom: '1.15rem', borderTop: '1px solid #f1f5f9', paddingTop: '0.85rem' }}>
-            {!isSidebarCollapsed && (
-              <span style={{ display: 'block', fontSize: '0.67rem', fontWeight: '800', color: '#94a3b8', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: '0.4rem', paddingLeft: '0.45rem' }}>
-                Operação do Evento
-              </span>
-            )}
+          <div style={{ marginBottom: '1rem', borderTop: '1px solid #D8D4CB', paddingTop: '0.85rem' }}>
+            {renderSectionLabel('02', 'Operação do Evento')}
             <nav>{menuOperacao.map(renderItemMenu)}</nav>
           </div>
 
           {/* Bloco 3: Administração (Visível apenas para ADMIN) */}
           {isAdmin && (
-            <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '0.85rem' }}>
-              {!isSidebarCollapsed && (
-                <span style={{ display: 'block', fontSize: '0.67rem', fontWeight: '800', color: '#ea580c', letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: '0.4rem', paddingLeft: '0.45rem' }}>
-                  Administração
-                </span>
-              )}
+            <div style={{ borderTop: '1px solid #D8D4CB', paddingTop: '0.85rem' }}>
+              {renderSectionLabel('03', 'Administração')}
               <nav>{menuAdmin.map(renderItemMenu)}</nav>
             </div>
           )}
         </div>
 
         {/* Rodapé: Operador Logado */}
-        <div style={{ padding: isSidebarCollapsed ? '0.85rem 0.5rem' : '0.85rem 0.9rem', borderTop: '1px solid #e2e8f0', background: '#f8fafc' }}>
+        <div style={{ padding: isSidebarCollapsed ? '0.8rem 0.45rem' : '0.8rem 0.75rem', borderTop: '1px solid #141413', background: '#F3F2EE' }}>
           {isSidebarCollapsed ? (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
               <div
                 title={`${nomeCompletoUsuario} (${papel})`}
                 style={{
-                  width: '34px',
-                  height: '34px',
-                  borderRadius: '50%',
-                  background: '#0f172a',
-                  color: '#ffffff',
-                  fontSize: '0.75rem',
-                  fontWeight: '800',
+                  width: '32px',
+                  height: '32px',
+                  borderRadius: 0,
+                  background: '#141413',
+                  color: '#FAF9F5',
+                  fontFamily: "'IBM Plex Mono', monospace",
+                  fontSize: '0.72rem',
+                  fontWeight: 600,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center'
@@ -443,19 +498,19 @@ export default function Sidebar() {
                 onClick={() => { closeMenu(); handleLogout(); }}
                 title="Sair do Sistema"
                 style={{
-                  background: '#ffffff',
-                  border: '1px solid #e2e8f0',
+                  background: '#FAF9F5',
+                  border: '1px solid #141413',
                   cursor: 'pointer',
-                  color: '#64748b',
+                  color: '#141413',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  width: '34px',
-                  height: '30px',
-                  borderRadius: '7px'
+                  width: '32px',
+                  height: '28px',
+                  borderRadius: 0
                 }}
               >
-                <span className="material-symbols-outlined" style={{ fontSize: '1.1rem' }}>logout</span>
+                <span className="material-symbols-outlined" style={{ fontSize: '1.05rem' }}>logout</span>
               </button>
             </div>
           ) : (
@@ -463,13 +518,14 @@ export default function Sidebar() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', minWidth: 0, flex: 1 }}>
                 <div
                   style={{
-                    width: '34px',
-                    height: '34px',
-                    borderRadius: '50%',
-                    background: '#0f172a',
-                    color: '#ffffff',
-                    fontSize: '0.75rem',
-                    fontWeight: '800',
+                    width: '32px',
+                    height: '32px',
+                    borderRadius: 0,
+                    background: '#141413',
+                    color: '#FAF9F5',
+                    fontFamily: "'IBM Plex Mono', monospace",
+                    fontSize: '0.72rem',
+                    fontWeight: 600,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -481,11 +537,30 @@ export default function Sidebar() {
                 <div style={{ minWidth: 0, flex: 1 }}>
                   <span
                     title={nomeCompletoUsuario}
-                    style={{ fontSize: '0.83rem', fontWeight: '800', color: '#0f172a', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+                    style={{
+                      fontFamily: "'Space Grotesk', system-ui, sans-serif",
+                      fontSize: '0.82rem',
+                      fontWeight: 700,
+                      color: '#141413',
+                      display: 'block',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis'
+                    }}
                   >
                     {nomeCurtoUsuario}
                   </span>
-                  <span style={{ fontSize: '0.68rem', fontWeight: '800', color: '#ff5722', display: 'block', textTransform: 'uppercase' }}>
+                  <span
+                    style={{
+                      fontFamily: "'IBM Plex Mono', monospace",
+                      fontSize: '0.62rem',
+                      fontWeight: 600,
+                      color: '#E03E1A',
+                      display: 'block',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.06em'
+                    }}
+                  >
                     {papel || 'ADMIN'}
                   </span>
                 </div>
@@ -496,21 +571,24 @@ export default function Sidebar() {
                 onClick={() => { closeMenu(); handleLogout(); }}
                 title="Sair do Sistema"
                 style={{
-                  background: '#ffffff',
-                  border: '1px solid #e2e8f0',
+                  background: '#FAF9F5',
+                  border: '1px solid #141413',
                   cursor: 'pointer',
-                  color: '#64748b',
+                  color: '#141413',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.25rem',
-                  padding: '0.35rem 0.55rem',
-                  borderRadius: '7px',
-                  fontSize: '0.72rem',
-                  fontWeight: '700',
+                  padding: '0.32rem 0.5rem',
+                  borderRadius: 0,
+                  fontFamily: "'IBM Plex Mono', monospace",
+                  fontSize: '0.64rem',
+                  fontWeight: 600,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
                   flexShrink: 0
                 }}
               >
-                <span className="material-symbols-outlined" style={{ fontSize: '1rem' }}>logout</span>
+                <span className="material-symbols-outlined" style={{ fontSize: '0.95rem' }}>logout</span>
                 Sair
               </button>
             </div>

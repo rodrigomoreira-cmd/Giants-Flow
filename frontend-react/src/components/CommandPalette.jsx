@@ -67,23 +67,23 @@ export default function CommandPalette({ aberto, aoFechar }) {
 
   const atalhosNavegacao = useMemo(() => {
     const base = [
-      { tipo: 'navegacao', id: 'nav-home', titulo: 'Início (Cockpit Operacional)', subtitulo: 'Visão geral da turma, fila do salão e alertas', icone: 'home', rota: '/home', cor: '#0f172a' },
-      { tipo: 'navegacao', id: 'nav-warroom', titulo: 'War Room & Modo TV', subtitulo: 'Placar executivo ao vivo, Caixa vs. Competência', icone: 'monitoring', rota: '/war-room', cor: '#ff5722' },
-      { tipo: 'navegacao', id: 'nav-companies', titulo: 'Empresas (Check-in & Almoço)', subtitulo: 'Validar almoço pago, cortesia e presença por CNPJ', icone: 'domain', rota: '/companies', cor: '#ea580c' },
+      { tipo: 'navegacao', id: 'nav-home', titulo: 'Início (Cockpit Operacional)', subtitulo: 'Visão geral da turma, fila do salão e alertas', icone: 'home', rota: '/home', cor: '#141413' },
+      { tipo: 'navegacao', id: 'nav-warroom', titulo: 'War Room & Modo TV', subtitulo: 'Placar executivo ao vivo, Caixa vs. Competência', icone: 'monitoring', rota: '/war-room', cor: '#E03E1A' },
+      { tipo: 'navegacao', id: 'nav-companies', titulo: 'Empresas (Check-in & Almoço)', subtitulo: 'Validar almoço pago, cortesia e presença por CNPJ', icone: 'domain', rota: '/companies', cor: '#E03E1A' },
       ...(!isFinanceiro ? [
-        { tipo: 'navegacao', id: 'nav-lunch', titulo: 'Salão & Mesas', subtitulo: 'Mapa de mesas, alocação de casais e escalação de consultores', icone: 'restaurant', rota: '/lunch', cor: '#0284c7' },
-        { tipo: 'navegacao', id: 'nav-interviews', titulo: 'Entrevistas & Fechamento', subtitulo: 'Fichas comerciais, cashback e emissão de propostas', icone: 'assignment', rota: '/interviews', cor: '#7c3aed' }
+        { tipo: 'navegacao', id: 'nav-lunch', titulo: 'Salão & Mesas', subtitulo: 'Mapa de mesas, alocação de casais e escalação de consultores', icone: 'restaurant', rota: '/lunch', cor: '#141413' },
+        { tipo: 'navegacao', id: 'nav-interviews', titulo: 'Entrevistas & Fechamento', subtitulo: 'Fichas comerciais, cashback e emissão de propostas', icone: 'assignment', rota: '/interviews', cor: '#141413' }
       ] : []),
-      { tipo: 'navegacao', id: 'nav-approvals', titulo: 'Aprovações (Financeiro & Alçada)', subtitulo: 'Análise de propostas, Serasa e exportação CSV', icone: 'verified', rota: '/approvals', cor: '#059669' },
+      { tipo: 'navegacao', id: 'nav-approvals', titulo: 'Aprovações (Financeiro & Alçada)', subtitulo: 'Análise de propostas, Serasa e exportação CSV', icone: 'verified', rota: '/approvals', cor: '#1F6E3D' },
       ...((isAdmin || isFinanceiro) ? [
-        { tipo: 'navegacao', id: 'nav-cashback', titulo: 'Cashback Empresas', subtitulo: 'Consulta de créditos e abatimentos por CNPJ', icone: 'savings', rota: '/cashback', cor: '#15803d' }
+        { tipo: 'navegacao', id: 'nav-cashback', titulo: 'Cashback Empresas', subtitulo: 'Consulta de créditos e abatimentos por CNPJ', icone: 'savings', rota: '/cashback', cor: '#1F6E3D' }
       ] : []),
       ...(isAdmin ? [
-        { tipo: 'navegacao', id: 'nav-users', titulo: 'Usuários & Acessos', subtitulo: 'Gerenciar operadores, consultores e permissões', icone: 'manage_accounts', rota: '/admin/users', cor: '#475569' },
-        { tipo: 'navegacao', id: 'nav-admin-comp', titulo: 'Cadastro Geral (CNPJs)', subtitulo: 'Base cadastral mestre de empresas', icone: 'corporate_fare', rota: '/admin/companies', cor: '#475569' },
-        { tipo: 'navegacao', id: 'nav-cohorts', titulo: 'Turmas & Eventos', subtitulo: 'Ativar/encerrar edições e configurar metas', icone: 'event', rota: '/admin/cohorts', cor: '#475569' },
-        { tipo: 'navegacao', id: 'nav-rules', titulo: 'Regras Comerciais', subtitulo: 'Tabela de preços, descontos e alçadas', icone: 'rule', rota: '/admin/rules', cor: '#475569' },
-        { tipo: 'navegacao', id: 'nav-audit', titulo: 'Trilha de Auditoria', subtitulo: 'Histórico completo de ações críticas no evento', icone: 'history_edu', rota: '/admin/audit', cor: '#475569' }
+        { tipo: 'navegacao', id: 'nav-users', titulo: 'Usuários & Acessos', subtitulo: 'Gerenciar operadores, consultores e permissões', icone: 'manage_accounts', rota: '/admin/users', cor: '#6B665D' },
+        { tipo: 'navegacao', id: 'nav-admin-comp', titulo: 'Cadastro Geral (CNPJs)', subtitulo: 'Base cadastral mestre de empresas', icone: 'corporate_fare', rota: '/admin/companies', cor: '#6B665D' },
+        { tipo: 'navegacao', id: 'nav-cohorts', titulo: 'Turmas & Eventos', subtitulo: 'Ativar/encerrar edições e configurar metas', icone: 'event', rota: '/admin/cohorts', cor: '#6B665D' },
+        { tipo: 'navegacao', id: 'nav-rules', titulo: 'Regras Comerciais', subtitulo: 'Tabela de preços, descontos e alçadas', icone: 'rule', rota: '/admin/rules', cor: '#6B665D' },
+        { tipo: 'navegacao', id: 'nav-audit', titulo: 'Trilha de Auditoria', subtitulo: 'Histórico completo de ações críticas no evento', icone: 'history_edu', rota: '/admin/audit', cor: '#6B665D' }
       ] : [])
     ];
     return base;
@@ -131,10 +131,10 @@ export default function CommandPalette({ aberto, aoFechar }) {
           cnpjFmt ? `CNPJ ${cnpjFmt}` : null,
           c.mesa_alocada ? `Mesa ${c.mesa_alocada}` : null,
           isGiant ? 'Membro GIANTS' : null
-        ].filter(Boolean).join(' • '),
+        ].filter(Boolean).join(' · '),
         icone: isGiant ? 'workspace_premium' : 'business',
         rota: isFinanceiro ? '/companies' : `/interviews/${c.id}/edit`,
-        cor: isGiant ? '#7c3aed' : '#ff5722',
+        cor: isGiant ? '#141413' : '#E03E1A',
         textoCopiar: cnpjFmt || null,
         rotuloCopiar: 'CNPJ'
       });
@@ -157,11 +157,11 @@ export default function CommandPalette({ aberto, aoFechar }) {
         return {
           tipo: 'proposta',
           id: `prop-${p.id}`,
-          titulo: `${proto} • ${p.empresa || 'Empresa'}`,
-          subtitulo: `${p.produto_nome || 'Contrato'} • Status: ${String(p.status_aprovacao || 'pendente').toUpperCase()}`,
+          titulo: `${proto} · ${p.empresa || 'Empresa'}`,
+          subtitulo: `${p.produto_nome || 'Contrato'} · Status: ${String(p.status_aprovacao || 'pendente').toUpperCase()}`,
           icone: 'receipt_long',
           rota: '/approvals',
-          cor: '#059669',
+          cor: '#1F6E3D',
           textoCopiar: proto,
           rotuloCopiar: 'Protocolo'
         };
@@ -204,8 +204,7 @@ export default function CommandPalette({ aberto, aoFechar }) {
       style={{
         position: 'fixed',
         inset: 0,
-        background: 'rgba(15, 23, 42, 0.58)',
-        backdropFilter: 'blur(3px)',
+        background: 'rgba(20, 20, 19, 0.58)',
         zIndex: 10040,
         display: 'flex',
         alignItems: 'flex-start',
@@ -217,21 +216,34 @@ export default function CommandPalette({ aberto, aoFechar }) {
         onClick={(e) => e.stopPropagation()}
         style={{
           width: '100%',
-          maxWidth: '620px',
-          background: '#ffffff',
-          borderRadius: '16px',
-          border: '1px solid #cbd5e1',
-          boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.4)',
+          maxWidth: '640px',
+          background: '#FAF9F5',
+          borderRadius: 0,
+          border: '1px solid #141413',
+          borderTop: '3px solid #E03E1A',
+          boxShadow: 'none',
           overflow: 'hidden',
-          animation: 'modalScaleIn 0.16s cubic-bezier(0.2, 0.8, 0.2, 1)'
+          animation: 'modalScaleIn 0.14s ease-out'
         }}
       >
         {/* Campo de busca */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.9rem 1.15rem', borderBottom: '1px solid #e2e8f0' }}>
-          <span className="material-symbols-outlined" style={{ color: '#ff5722', fontSize: '1.35rem' }}>search</span>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.7rem',
+            padding: '0.85rem 1.05rem',
+            borderBottom: '1px solid #141413',
+            background: '#FAF9F5'
+          }}
+        >
+          <span className="material-symbols-outlined" style={{ color: '#E03E1A', fontSize: '1.25rem' }}>
+            search
+          </span>
           <input
             ref={inputRef}
             type="text"
+            className="palette-search-input"
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
             onKeyDown={onKeyDown}
@@ -240,26 +252,39 @@ export default function CommandPalette({ aberto, aoFechar }) {
               flex: 1,
               border: 'none',
               outline: 'none',
-              fontSize: '0.96rem',
-              fontWeight: '600',
-              color: '#0f172a',
+              fontFamily: "'Space Grotesk', system-ui, sans-serif",
+              fontSize: '0.94rem',
+              fontWeight: 500,
+              color: '#141413',
               background: 'transparent',
               boxShadow: 'none'
             }}
           />
           {carregandoDados && (
-            <span style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: '700' }}>Sincronizando...</span>
+            <span
+              style={{
+                fontFamily: "'IBM Plex Mono', monospace",
+                fontSize: '0.66rem',
+                color: '#6B665D',
+                fontWeight: 500,
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em'
+              }}
+            >
+              Sincronizando...
+            </span>
           )}
           <kbd
             onClick={aoFechar}
             style={{
-              background: '#f1f5f9',
-              border: '1px solid #cbd5e1',
-              borderRadius: '6px',
-              padding: '0.18rem 0.48rem',
-              fontSize: '0.7rem',
-              fontWeight: '800',
-              color: '#64748b',
+              background: '#F3F2EE',
+              border: '1px solid #141413',
+              borderRadius: 0,
+              padding: '0.16rem 0.45rem',
+              fontFamily: "'IBM Plex Mono', monospace",
+              fontSize: '0.66rem',
+              fontWeight: 600,
+              color: '#141413',
               cursor: 'pointer'
             }}
           >
@@ -268,10 +293,10 @@ export default function CommandPalette({ aberto, aoFechar }) {
         </div>
 
         {/* Lista de resultados */}
-        <div style={{ maxHeight: '380px', overflowY: 'auto', padding: '0.5rem' }}>
+        <div style={{ maxHeight: '380px', overflowY: 'auto', padding: '0.4rem' }}>
           {resultados.length === 0 ? (
-            <div style={{ padding: '2rem 1rem', textAlign: 'center', color: '#64748b', fontSize: '0.86rem' }}>
-              Nenhum resultado encontrado para <strong>"{busca}"</strong> nesta turma.
+            <div style={{ padding: '2rem 1rem', textAlign: 'center', color: '#6B665D', fontSize: '0.86rem' }}>
+              Nenhum resultado encontrado para <strong style={{ color: '#141413' }}>"{busca}"</strong> nesta turma.
             </div>
           ) : (
             resultados.map((item, idx) => {
@@ -285,37 +310,59 @@ export default function CommandPalette({ aberto, aoFechar }) {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    gap: '0.75rem',
-                    padding: '0.68rem 0.85rem',
-                    borderRadius: '10px',
+                    gap: '0.7rem',
+                    padding: '0.62rem 0.78rem',
+                    borderRadius: 0,
                     cursor: 'pointer',
-                    background: ativo ? '#fff7ed' : 'transparent',
-                    border: ativo ? '1px solid #fed7aa' : '1px solid transparent',
-                    transform: 'none',
+                    background: ativo ? '#ECEAE2' : 'transparent',
+                    border: ativo ? '1px solid #141413' : '1px solid transparent',
+                    borderLeft: ativo ? '3px solid #E03E1A' : '3px solid transparent',
                     boxShadow: 'none'
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.68rem', minWidth: 0, flex: 1 }}>
                     <div
                       style={{
-                        width: '34px',
-                        height: '34px',
-                        borderRadius: '9px',
-                        background: ativo ? '#ff5722' : '#f1f5f9',
-                        color: ativo ? '#ffffff' : item.cor,
+                        width: '32px',
+                        height: '32px',
+                        borderRadius: 0,
+                        background: ativo ? '#141413' : '#F3F2EE',
+                        border: `1px solid ${ativo ? '#141413' : '#D8D4CB'}`,
+                        color: ativo ? '#E03E1A' : item.cor,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         flexShrink: 0
                       }}
                     >
-                      <span className="material-symbols-outlined" style={{ fontSize: '1.15rem' }}>{item.icone}</span>
+                      <span className="material-symbols-outlined" style={{ fontSize: '1.1rem' }}>{item.icone}</span>
                     </div>
                     <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontSize: '0.88rem', fontWeight: '800', color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <div
+                        style={{
+                          fontFamily: "'Space Grotesk', system-ui, sans-serif",
+                          fontSize: '0.87rem',
+                          fontWeight: 700,
+                          color: '#141413',
+                          fontVariantNumeric: 'tabular-nums',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap'
+                        }}
+                      >
                         {item.titulo}
                       </div>
-                      <div style={{ fontSize: '0.75rem', color: '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <div
+                        style={{
+                          fontFamily: "'IBM Plex Mono', monospace",
+                          fontSize: '0.68rem',
+                          color: '#6B665D',
+                          fontVariantNumeric: 'tabular-nums',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap'
+                        }}
+                      >
                         {item.subtitulo}
                       </div>
                     </div>
@@ -329,11 +376,11 @@ export default function CommandPalette({ aberto, aoFechar }) {
                         onClick={(e) => copiarTexto(e, item.textoCopiar, item.rotuloCopiar)}
                         title={`Copiar ${item.rotuloCopiar}`}
                       >
-                        <span className="material-symbols-outlined" style={{ fontSize: '0.88rem' }}>content_copy</span>
+                        <span className="material-symbols-outlined" style={{ fontSize: '0.85rem' }}>content_copy</span>
                         {item.rotuloCopiar}
                       </button>
                     )}
-                    <span className="material-symbols-outlined" style={{ fontSize: '1rem', color: ativo ? '#ff5722' : '#cbd5e1' }}>
+                    <span className="material-symbols-outlined" style={{ fontSize: '1rem', color: ativo ? '#E03E1A' : '#C4BFB5' }}>
                       keyboard_return
                     </span>
                   </div>
@@ -344,9 +391,24 @@ export default function CommandPalette({ aberto, aoFechar }) {
         </div>
 
         {/* Rodapé de atalhos */}
-        <div style={{ background: '#f8fafc', borderTop: '1px solid #e2e8f0', padding: '0.55rem 1.1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.72rem', color: '#64748b' }}>
-          <span>↑ ↓ navegar • Enter abrir • Ctrl+K a qualquer momento</span>
-          <span style={{ fontWeight: '700', color: '#475569' }}>GIANTS Flow Quick Jump</span>
+        <div
+          style={{
+            background: '#F3F2EE',
+            borderTop: '1px solid #141413',
+            padding: '0.5rem 1rem',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '0.5rem',
+            fontFamily: "'IBM Plex Mono', monospace",
+            fontSize: '0.64rem',
+            color: '#6B665D',
+            letterSpacing: '0.04em',
+            textTransform: 'uppercase'
+          }}
+        >
+          <span>↑ ↓ navegar · Enter abrir · Ctrl+K global</span>
+          <span style={{ fontWeight: 600, color: '#141413' }}>GIANTS Quick Jump</span>
         </div>
       </div>
     </div>

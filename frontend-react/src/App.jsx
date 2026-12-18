@@ -82,7 +82,7 @@ function LayoutComSidebar({ children }) {
         width: '100vw',
         height: '100vh',
         overflow: 'hidden',
-        background: isModoTv ? '#060911' : '#f8fafc',
+        background: isModoTv ? '#060911' : '#F3F2EE',
         margin: 0,
         padding: 0,
       }}
@@ -114,7 +114,18 @@ function LayoutComSidebar({ children }) {
         >
           <Suspense
             fallback={
-              <div style={{ padding: '2.5rem', textAlign: 'center', color: '#64748b', fontWeight: 700, fontSize: '0.92rem' }}>
+              <div
+                style={{
+                  padding: '2.5rem',
+                  textAlign: 'center',
+                  color: '#6B665D',
+                  fontFamily: "'IBM Plex Mono', monospace",
+                  fontWeight: 600,
+                  fontSize: '0.72rem',
+                  letterSpacing: '0.08em',
+                  textTransform: 'uppercase',
+                }}
+              >
                 Carregando módulo...
               </div>
             }
