@@ -774,7 +774,7 @@ async function rotearSupabase(method, endpoint, body) {
 
   // ================= CLIENTES / FICHAS =================
   if (method === 'GET' && path === '/clientes') {
-    const tId = params.turmaId;
+    const tId = params.get('turmaId') || params.get('turma_id');
     const fichas = await buscarTodasFichasPorTurma(tId);
     return sincronizarMesasValidasDaTurma(tId, fichas);
   }

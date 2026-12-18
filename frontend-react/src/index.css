@@ -168,38 +168,64 @@ kbd,
   z-index: 40;
 }
 
-/* --- Split Workspace (Visão Geral: 68% Papel / 32% Obsidiana) --- */
+/* --- Split Workspace (Visão Geral: Papel / Obsidiana) --- */
 .v-split {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   width: 100%;
+  max-width: 100%;
   min-height: 100%;
+  overflow-x: hidden;
 }
 .v-split-paper {
+  min-width: 0;
   width: 100%;
+  max-width: 100%;
   background-color: var(--color-paper);
   color: var(--color-obsidian);
+  overflow-x: hidden;
 }
 .v-split-obsidian {
+  min-width: 0;
   width: 100%;
+  max-width: 100%;
   background-color: var(--color-obsidian);
   color: var(--color-paper);
   border-top: 1px solid var(--color-obsidian);
+  overflow-x: hidden;
 }
 @media (min-width: 1024px) {
   .v-split {
-    flex-direction: row;
+    grid-template-columns: minmax(0, 1fr) clamp(340px, 32%, 480px);
   }
   .v-split-paper {
-    width: 68%;
     border-right: 1px solid var(--color-obsidian);
   }
   .v-split-obsidian {
-    width: 32%;
     border-top: none;
   }
 }
 
+/* --- Grade de Acesso Rápido (1 / 2 / 3 / 4 colunas) --- */
+.v-quick-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 640px) {
+  .v-quick-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  .v-quick-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1380px) {
+  .v-quick-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
 /* --- Faixa Ticker Strip (Kanban / War Room) --- */
 .v-ticker {
   display: flex;

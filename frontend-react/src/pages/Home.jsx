@@ -612,7 +612,7 @@ export default function Home() {
             </h2>
             <span className="v-label-mono" style={{ fontSize: '10px' }}>{atalhosRapidos.length} módulos</span>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1px', background: '#D4D0C7', border: '1px solid #D4D0C7' }}>
+          <div className="v-quick-grid" style={{ gap: '1px', background: '#D4D0C7', border: '1px solid #D4D0C7' }}>
             {atalhosRapidos.map((card) => (
               <button
                 key={card.titulo}

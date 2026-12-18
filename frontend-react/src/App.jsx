@@ -79,7 +79,7 @@ function LayoutComSidebar({ children }) {
     <div className="vertice-shell" data-tv={isModoTv ? 'true' : 'false'}
       style={{
         display: 'flex',
-        width: '100vw',
+        width: '100%',
         height: '100vh',
         overflow: 'hidden',
         background: isModoTv ? '#060911' : '#F3F2EE',
@@ -109,7 +109,7 @@ function LayoutComSidebar({ children }) {
             display: 'flex',
             flexDirection: 'column',
             width: '100%',
-            maxWidth: '100vw',
+            maxWidth: '100%',
           }}
         >
           <Suspense
