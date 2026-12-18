@@ -312,7 +312,7 @@ export function interpretarBaseImportacao(conteudoBruto) {
     const checkinRaw = String(bruto.checkin_status || '').trim();
     const checkinRealizado = parseBooleanoBR(checkinRaw) || /realizado|feito|ok|presente|credenciado/i.test(checkinRaw);
     const inscricaoExternaId = numeroIngresso || String(bruto.inscricao_externa_id || '').trim() || null;
-    const origem = String(bruto.origem || '').trim() || (numeroIngresso ? 'EDUZZ_EXTERNO' : 'importacao_base');
+    const origem = String(bruto.origem || '').trim() || 'importacao_base';
     const empresaFinal = String(bruto.empresa || '').trim() || compradorNome || nome;
     const almocoAutoIngresso =
       almocoPago ||
@@ -377,15 +377,10 @@ export function interpretarBaseImportacao(conteudoBruto) {
   );
 
   const camposMapeadosLista = Array.from(mapaEfetivo.values());
-  const isEventoExternoEduzz =
-    camposMapeadosLista.includes('numero_ingresso') ||
-    camposMapeadosLista.includes('tipo_ingresso') ||
-    camposMapeadosLista.includes('comprador_nome');
 
   return {
     colunasDetectadas: primeiraLinha,
     camposMapeados: camposMapeadosLista,
-    isEventoExternoEduzz,
     registros,
     invalidos,
     gruposEmpresa,

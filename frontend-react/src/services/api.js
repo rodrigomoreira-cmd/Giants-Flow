@@ -405,120 +405,6 @@ async function rotearSupabase(method, endpoint, body) {
     const inicioExec = new Date().toISOString();
 
     try {
-      const { data: turmaInfo } = await supabase
-        .from('turmas')
-        .select('id, tipo_evento')
-        .eq('id', turmaId)
-        .maybeSingle();
-
-      const usarTabelaEventosExternos =
-        String(turmaInfo?.tipo_evento || '').toUpperCase() === 'EXTERNO_EDUZZ' ||
-        Boolean(interpretado.isEventoExternoEduzz);
-
-      if (usarTabelaEventosExternos) {
-        const { data: existentesExt } = await supabase
-          .from('eventos_externos_participantes')
-          .select('id, chave_unica, checkin_realizado, checkin_em')
-          .eq('turma_id', turmaId);
-
-        const mapaExistentes = new Map(
-          (existentesExt || []).map((r) => [String(r.chave_unica || ''), r])
-        );
-
-        const mapaLote = new Map();
-        let inseridosCount = 0;
-        let atualizadosCount = 0;
-
-        itens.forEach((item, idx) => {
-          const numIngresso = String(item.numero_ingresso || item.inscricao_externa_id || '').trim();
-          const emailNorm = String(item.email || '').trim().toLowerCase();
-          const docNorm = String(item.cpf_cnpj || item.cnpj || item.cpf || '').replace(/\D+/g, '');
-          const nomeNorm = String(item.nome_participante || '').trim().toLowerCase();
-
-          const chaveUnica =
-            numIngresso ||
-            emailNorm ||
-            docNorm ||
-            (nomeNorm ? `nome:${nomeNorm}` : `EXT-${turmaId}-${idx + 1}`);
-
-          const jaExiste = mapaExistentes.get(chaveUnica);
-          if (!mapaLote.has(chaveUnica)) {
-            if (jaExiste) atualizadosCount += 1;
-            else inseridosCount += 1;
-          }
-
-          const checkinFinal = Boolean(jaExiste?.checkin_realizado) || Boolean(item.checkin_realizado);
-          const checkinEmFinal = jaExiste?.checkin_realizado
-            ? jaExiste.checkin_em
-            : item.checkin_realizado
-            ? new Date().toISOString()
-            : null;
-
-          mapaLote.set(chaveUnica, {
-            turma_id: turmaId,
-            chave_unica: chaveUnica,
-            participante_nome: item.nome_participante,
-            participante_email: emailNorm || null,
-            participante_telefone: item.whatsapp || item.telefone || null,
-            participante_documento: docNorm || null,
-            empresa: item.empresa,
-            numero_ingresso: numIngresso || null,
-            status_ingresso: item.status_ingresso || 'Ativo',
-            tipo_ingresso: item.tipo_ingresso || null,
-            comprador_nome: item.comprador_nome || null,
-            marcadores: item.marcadores || null,
-            checkin_realizado: checkinFinal,
-            checkin_em: checkinEmFinal,
-            updated_at: new Date().toISOString()
-          });
-        });
-
-        const loteExterno = Array.from(mapaLote.values());
-        const chunkExt = 200;
-        let processadosExt = 0;
-
-        for (let i = 0; i < loteExterno.length; i += chunkExt) {
-          const slice = loteExterno.slice(i, i + chunkExt);
-          const { data: upserted, error: errExt } = await supabase
-            .from('eventos_externos_participantes')
-            .upsert(slice, { onConflict: 'turma_id,chave_unica' })
-            .select('id');
-          if (errExt) throw new Error(errExt.message);
-          processadosExt += (upserted || []).length;
-        }
-
-        await registrarAuditoriaSb({
-          turmaId,
-          acao: 'IMPORTAR_EVENTO_EXTERNO_EDUZZ',
-          detalhes: `Carga Eduzz/Blinket na turma #${turmaId}: ${inseridosCount} novo(s), ${atualizadosCount} atualizado(s) sem duplicar.`
-        });
-
-        await supabase.from('sync_health_status').upsert({
-          job_name: 'importador_base_turma',
-          ultima_execucao: new Date().toISOString(),
-          ultimo_sucesso: new Date().toISOString(),
-          status: 'ok',
-          verificadas: itens.length,
-          atualizadas: processadosExt,
-          falhas_consecutivas: 0,
-          ultimo_erro: null,
-          updated_at: new Date().toISOString()
-        });
-
-        invalidateCache('fichas');
-        invalidateCache('turmas');
-        invalidateCache('warroom');
-
-        return {
-          ok: true,
-          modo: 'EXTERNO_EDUZZ',
-          inseridos: inseridosCount, atualizados: atualizadosCount,
-          totalProcessados: itens.length,
-          empresasUnicas: interpretado.resumo.empresasUnicas,
-          sociosAgrupados: interpretado.resumo.sociosAgrupados
-        };
-      }
-
       // 1 unica consulta leve das fichas existentes na turma para deduplicacao idempotente
       const { data: existentes, error: errEx } = await supabase
         .from('fichas')
@@ -698,106 +584,6 @@ async function rotearSupabase(method, endpoint, body) {
     return data || [];
   }
 
-  if (method === 'GET' && path === '/eduzz/eventos') {
-    const { data, error } = await supabase.functions.invoke('listar-eventos-eduzz', {
-      body: {}
-    });
-    if (error) {
-      let detalhe = error.message || 'Falha ao chamar função listar-eventos-eduzz.';
-      try {
-        const ctxBody = await error.context?.json?.();
-        if (ctxBody?.error) detalhe = ctxBody.error;
-      } catch {}
-      throw new Error(detalhe);
-    }
-    if (data?.ok === false || data?.error) throw new Error(data?.error || 'Erro desconhecido na Eduzz.');
-    return data;
-  }
-
-  if (method === 'POST' && path === '/eduzz/importar-eventos') {
-    const eventosSelecionados = Array.isArray(body?.eventos) ? body.eventos : [];
-    const sincronizarAlunos = Boolean(body?.sincronizarAlunos);
-    if (eventosSelecionados.length === 0) {
-      throw new Error('Selecione ao menos um evento da Eduzz para importar.');
-    }
-
-    const criadas = [];
-    for (const ev of eventosSelecionados) {
-      const eduzzId = String(ev.eduzz_evento_id || '').trim();
-      if (!eduzzId) continue;
-
-      const { data: existente } = await supabase
-        .from('turmas')
-        .select('id')
-        .eq('eduzz_evento_id', eduzzId)
-        .maybeSingle();
-
-      let turmaId = existente?.id || null;
-
-      if (turmaId) {
-        await supabase
-          .from('turmas')
-          .update({
-            nome: ev.nome,
-            data_inicio: ev.data_inicio || null,
-            data_fim: ev.data_fim || null,
-            tipo_evento: 'EXTERNO_EDUZZ',
-            origem_externa: 'EDUZZ_BLINKET'
-          })
-          .eq('id', turmaId);
-      } else {
-        const { data: nova, error: errIns } = await supabase
-          .from('turmas')
-          .insert({
-            codigo: `EDZ-${eduzzId}`,
-            nome: ev.nome,
-            data_inicio: ev.data_inicio || null,
-            data_fim: ev.data_fim || null,
-            status_evento: ev.ativa ? 'AO_VIVO' : 'ENCERRADA',
-            ativa: Boolean(ev.ativa),
-            tipo_evento: 'EXTERNO_EDUZZ',
-            origem_externa: 'EDUZZ_BLINKET',
-            eduzz_evento_id: eduzzId,
-            qtd_mesas: 40
-          })
-          .select('id')
-          .single();
-        if (errIns) throw new Error(errIns.message);
-        turmaId = nova.id;
-      }
-
-      let qtdAlunos = 0;
-      if (sincronizarAlunos && turmaId) {
-        const { data: syncRes } = await supabase.functions.invoke('sync-eduzz-evento', {
-          body: { turmaId, eduzzEventoId: eduzzId }
-        });
-        qtdAlunos = Number(syncRes?.sincronizados || 0);
-      }
-
-      criadas.push({ turmaId, eduzzEventoId: eduzzId, qtdAlunos });
-    }
-
-    invalidateCache('turmas');
-    invalidateCache('fichas');
-    invalidateCache('warroom');
-
-    return { ok: true, totalImportados: criadas.length, detalhes: criadas };
-  }
-
-  if (method === 'POST' && /^\/turmas\/\d+\/sincronizar-eduzz$/.test(path)) {
-    const turmaId = Number(path.split('/')[2]);
-    const { data, error } = await supabase.functions.invoke('sync-eduzz-evento', {
-      body: { turmaId, eduzzEventoId: body.eduzzEventoId }
-    });
-    if (error) throw new Error(error.message || 'Falha ao chamar função sync-eduzz-evento.');
-    if (data?.error) throw new Error(data.error);
-
-    invalidateCache('fichas');
-    invalidateCache('turmas');
-    invalidateCache('warroom');
-    return data;
-  }
-
   if (method === 'GET' && path === '/turmas') {
     return listarTurmasComContagem();
   }
@@ -812,8 +598,6 @@ async function rotearSupabase(method, endpoint, body) {
         data_inicio: body.data_inicio || null,
         data_fim: body.data_fim || null,
         tipo_evento: body.tipo_evento || 'INTERNO',
-        origem_externa: body.tipo_evento === 'EXTERNO_EDUZZ' ? 'EDUZZ_BLINKET' : null,
-        eduzz_evento_id: body.eduzz_evento_id ? String(body.eduzz_evento_id).trim() : null,
         qtd_mesas: Number(body.qtd_mesas || 15),
         meta_caixa: Number(body.meta_caixa || 0),
         meta_competencia: Number(body.meta_competencia || 0)
@@ -835,11 +619,6 @@ async function rotearSupabase(method, endpoint, body) {
         data_inicio: body.data_inicio || null,
         data_fim: body.data_fim || null,
         tipo_evento: body.tipo_evento || 'INTERNO',
-        origem_externa: body.tipo_evento === 'EXTERNO_EDUZZ' ? 'EDUZZ_BLINKET' : null,
-        eduzz_evento_id: body.eduzz_evento_id ? String(body.eduzz_evento_id).trim() : null,
-        tipo_evento: body.tipo_evento || 'INTERNO',
-        origem_externa: body.tipo_evento === 'EXTERNO_EDUZZ' ? 'EDUZZ_BLINKET' : null,
-        eduzz_evento_id: body.eduzz_evento_id ? String(body.eduzz_evento_id).trim() : null,
         qtd_mesas: Number(body.qtd_mesas || 15),
         meta_caixa: Number(body.meta_caixa || 0),
         meta_competencia: Number(body.meta_competencia || 0),

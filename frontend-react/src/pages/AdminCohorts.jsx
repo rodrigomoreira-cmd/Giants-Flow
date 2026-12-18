@@ -41,27 +41,12 @@ export default function AdminCohorts() {
 
   const ehEventoEntrada = (t) => {
     const tipo = String(t?.tipo_evento || '').trim().toLowerCase();
-    const origem = String(t?.origem_externa || '').trim().toLowerCase();
-    return (
-      tipo.includes('externo') ||
-      tipo.includes('eduzz') ||
-      tipo.includes('blinket') ||
-      tipo.includes('entrada') ||
-      origem.includes('blinket') ||
-      origem.includes('eduzz')
-    );
+    return tipo.includes('externo') || tipo.includes('entrada');
   };
 
   const ehEventoExterno = (t) => {
     const tipo = String(t?.tipo_evento || '').trim().toLowerCase();
-    const origem = String(t?.origem_externa || '').trim().toLowerCase();
-    return (
-      tipo.includes('externo') ||
-      tipo.includes('eduzz') ||
-      tipo.includes('blinket') ||
-      origem.includes('blinket') ||
-      origem.includes('eduzz')
-    );
+    return tipo.includes('externo');
   };
   const [turmaOperacionalId, setTurmaOperacionalId] = useState(() => String(localStorage.getItem('turma_ativa_id') || '1491'));
 
@@ -86,7 +71,6 @@ export default function AdminCohorts() {
     meta_competencia: '',
     meta_caixa: '',
     tipo_evento: 'INTERNO',
-    eduzz_evento_id: '',
     qtd_mesas: 40
   });
 
@@ -144,8 +128,6 @@ export default function AdminCohorts() {
       meta_competencia: '',
       meta_caixa: '',
       tipo_evento: 'INTERNO',
-      eduzz_evento_id: '',
-    eduzz_evento_id: '',
       qtd_mesas: 40
     });
     setModalAberto(true);
@@ -164,7 +146,6 @@ export default function AdminCohorts() {
       meta_competencia: Number(t.meta_competencia || 0) > 0 ? String(t.meta_competencia) : '',
       meta_caixa: Number(t.meta_caixa || 0) > 0 ? String(t.meta_caixa) : '',
       tipo_evento: t.tipo_evento || 'INTERNO',
-      eduzz_evento_id: t.eduzz_evento_id || '',
       qtd_mesas: Number(t.qtd_mesas || 40)
     });
     setModalAberto(true);
@@ -184,7 +165,6 @@ export default function AdminCohorts() {
       meta_competencia: Number(form.meta_competencia) || 0,
       meta_caixa: Number(form.meta_caixa) || 0,
       tipo_evento: form.tipo_evento || 'INTERNO',
-      eduzz_evento_id: form.eduzz_evento_id?.trim() || null,
       qtd_mesas: Number(form.qtd_mesas) || 40
     };
 
@@ -269,80 +249,6 @@ export default function AdminCohorts() {
     [textoBaseImportacao]
   );
 
-  const [sincronizandoEduzzId, setSincronizandoEduzzId] = useState(null);
-  const [modalEventosEduzz, setModalEventosEduzz] = useState(false);
-  const [buscandoEventosEduzz, setBuscandoEventosEduzz] = useState(false);
-  const [importandoEventosEduzz, setImportandoEventosEduzz] = useState(false);
-  const [listaEventosEduzz, setListaEventosEduzz] = useState([]);
-  const [selecionadosEduzz, setSelecionadosEduzz] = useState({});
-  const [sincronizarAlunosAoImportar, setSincronizarAlunosAoImportar] = useState(true);
-
-  const abrirModalPuxarEventosEduzz = async () => {
-    setModalEventosEduzz(true);
-    setBuscandoEventosEduzz(true);
-    setListaEventosEduzz([]);
-    setSelecionadosEduzz({});
-    try {
-      const res = await api.get('/eduzz/eventos');
-      const eventos = Array.isArray(res?.eventos) ? res.eventos : [];
-      setListaEventosEduzz(eventos);
-      const iniciais = {};
-      eventos.forEach((ev) => {
-        if (!ev.ja_importado) iniciais[ev.eduzz_evento_id] = true;
-      });
-      setSelecionadosEduzz(iniciais);
-    } catch (err) {
-      alertaSistema('Erro ao buscar eventos na Eduzz: ' + err.message);
-    } finally {
-      setBuscandoEventosEduzz(false);
-    }
-  };
-
-  const confirmarImportacaoEventosEduzz = async () => {
-    const escolhidos = listaEventosEduzz.filter((ev) => selecionadosEduzz[ev.eduzz_evento_id]);
-    if (escolhidos.length === 0) {
-      alertaSistema('Selecione pelo menos um evento para importar.');
-      return;
-    }
-    try {
-      setImportandoEventosEduzz(true);
-      const res = await api.post('/eduzz/importar-eventos', {
-        eventos: escolhidos,
-        sincronizarAlunos: sincronizarAlunosAoImportar
-      });
-      setModalEventosEduzz(false);
-      await carregarTurmas();
-      await recarregarTurmas();
-      const totalAlunos = (res.detalhes || []).reduce((acc, d) => acc + Number(d.qtdAlunos || 0), 0);
-      alertaSistema(
-        `Importação concluída!\n• ${res.totalImportados} evento(s) criado(s)/atualizado(s)\n• ${totalAlunos} participante(s) sincronizado(s) com as mesas e fichas.`
-      );
-    } catch (err) {
-      alertaSistema('Erro ao importar eventos da Eduzz: ' + err.message);
-    } finally {
-      setImportandoEventosEduzz(false);
-    }
-  };
-
-  const sincronizarEventoEduzz = async (t) => {
-    const evId = String(t.eduzz_evento_id || '').trim();
-    if (!evId) {
-      alertaSistema('Configure primeiro o "ID do Evento / Produto na Eduzz" clicando em Editar / Metas.');
-      return;
-    }
-    try {
-      setSincronizandoEduzzId(t.id);
-      const res = await api.post(`/turmas/${t.id}/sincronizar-eduzz`, { eduzzEventoId: evId });
-      await carregarTurmas();
-      await recarregarTurmas();
-      alertaSistema(`Sincronização Eduzz concluída: ${res.sincronizados || 0} participante(s) atualizados nas mesas e fichas.`);
-    } catch (err) {
-      alertaSistema('Erro na sincronização API Eduzz: ' + err.message);
-    } finally {
-      setSincronizandoEduzzId(null);
-    }
-  };
-
   const abrirModalImportacao = (t) => {
     setTurmaImportacao(t);
     setTextoBaseImportacao('');
@@ -419,52 +325,6 @@ export default function AdminCohorts() {
     const a = document.createElement('a');
     a.href = url;
     a.download = 'modelo_importacao_giants_flow.csv';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  };
-
-  const baixarModeloEduzzCsv = () => {
-    const cabecalho = [
-      'Participante',
-      'Nº ingresso',
-      'Status',
-      'Tipo de ingresso',
-      'Comprador',
-      'Marcadores',
-      'Check-in',
-      'Ações'
-    ].join(';');
-
-    const ex1 = [
-      'Carlos Eduardo Mendes',
-      'EDZ-900145',
-      'Ativo',
-      'Ingresso VIP + Almoço',
-      'Mendes Logística Ltda',
-      'VIP; Almoço Pago',
-      'Realizado',
-      ''
-    ].join(';');
-
-    const ex2 = [
-      'Fernanda Souza Lima',
-      'EDZ-900146',
-      'Ativo',
-      'Ingresso Standard',
-      'Fernanda Souza Lima',
-      'Lead Externo',
-      'Pendente',
-      ''
-    ].join(';');
-
-    const csvConteudo = '\uFEFF' + [cabecalho, ex1, ex2].join('\r\n');
-    const blob = new Blob([csvConteudo], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'modelo_evento_externo_eduzz_blinket.csv';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -563,28 +423,6 @@ export default function AdminCohorts() {
 
           <button
             type="button"
-            onClick={abrirModalPuxarEventosEduzz}
-            style={{
-              background: '#6d28d9',
-              color: '#fff',
-              border: 'none',
-              padding: '0.65rem 1.15rem',
-              borderRadius: '10px',
-              fontWeight: '800',
-              fontSize: '0.84rem',
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              boxShadow: '0 2px 8px rgba(109,40,217,0.28)'
-            }}
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: '1.1rem' }}>cloud_download</span>
-            Puxar Eventos da Eduzz
-          </button>
-
-          <button
-            type="button"
             onClick={abrirModalNova}
             style={{
               background: '#ff5722',
@@ -662,7 +500,6 @@ export default function AdminCohorts() {
       <div style={{ display: 'flex', gap: '0.6rem', marginBottom: '0.9rem', flexWrap: 'wrap' }}>
         {[
           { id: 'INTERNOS', label: `Eventos Internos (${contadoresOrigem.internos})`, cor: '#ff5722', bgAtivo: '#fff7ed' },
-          { id: 'EXTERNOS', label: `Eventos Externos • Eduzz / Blinket (${contadoresOrigem.externos})`, cor: '#6d28d9', bgAtivo: '#f5f3ff' },
           { id: 'TODOS', label: `Todos os Eventos (${contadoresOrigem.todos})`, cor: '#0f172a', bgAtivo: '#f1f5f9' }
         ].map((cat) => {
           const ativo = filtroOrigem === cat.id;
@@ -815,14 +652,14 @@ export default function AdminCohorts() {
                           style={{
                             fontSize: '0.68rem',
                             fontWeight: '800',
-                            color: String(t.origem_externa || '').toLowerCase() === 'blinket' ? '#6d28d9' : '#1d4ed8',
-                            background: String(t.origem_externa || '').toLowerCase() === 'blinket' ? '#f3e8ff' : '#dbeafe',
-                            border: String(t.origem_externa || '').toLowerCase() === 'blinket' ? '1px solid #d8b4fe' : '1px solid #93c5fd',
+                            color: '#1d4ed8',
+                            background: '#dbeafe',
+                            border: '1px solid #93c5fd',
                             padding: '0.2rem 0.55rem',
                             borderRadius: '6px'
                           }}
                         >
-                          {String(t.origem_externa || '').toLowerCase() === 'blinket' ? 'BLINKET • EXTERNO' : 'EDUZZ • EXTERNO'}
+                          EXTERNO
                         </span>
                       )}
                       {isOperacionalAtual && (
@@ -944,8 +781,7 @@ export default function AdminCohorts() {
                   </div>
 
                   <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
-                    {t.tipo_evento === 'EXTERNO_EDUZZ' && (
-                      <button
+                    <button
                         type="button"
                         disabled={sincronizandoEduzzId === t.id}
                         onClick={() => sincronizarEventoEduzz(t)}
@@ -1063,23 +899,6 @@ export default function AdminCohorts() {
                 Colar linhas da planilha (com cabeçalho):
               </label>
               <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  onClick={baixarModeloEduzzCsv}
-                  style={{
-                    background: '#f5f3ff',
-                    border: '1px solid #ddd6fe',
-                    color: '#6d28d9',
-                    padding: '0.38rem 0.75rem',
-                    borderRadius: '8px',
-                    fontSize: '0.78rem',
-                    fontWeight: '800',
-                    cursor: 'pointer'
-                  }}
-                >
-                  Modelo Eduzz / Blinket CSV
-                </button>
-
                 <button
                   type="button"
                   onClick={baixarModeloCsv}
@@ -1252,170 +1071,6 @@ export default function AdminCohorts() {
         </div>
       )}
 
-      {/* MODAL PUXAR EVENTOS DA API EDUZZ */}
-      {modalEventosEduzz && (
-        <div
-          style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.7)', backdropFilter: 'blur(3px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '1rem' }}
-          onClick={() => !importandoEventosEduzz && setModalEventosEduzz(false)}
-        >
-          <div
-            style={{ background: '#fff', borderRadius: '16px', width: '100%', maxWidth: '780px', maxHeight: '88vh', overflowY: 'auto', padding: '1.75rem', boxShadow: '0 25px 50px rgba(0, 0, 0, 0.3)' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1rem' }}>
-              <div>
-                <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#6d28d9', background: '#f5f3ff', padding: '0.22rem 0.6rem', borderRadius: '6px' }}>
-                  INTEGRAÇÃO API EDUZZ / BLINKET
-                </span>
-                <h3 style={{ margin: '0.4rem 0 0.15rem', fontSize: '1.25rem', fontWeight: '800', color: '#0f172a' }}>
-                  Eventos Encontrados na Sua Conta Eduzz
-                </h3>
-                <p style={{ margin: 0, fontSize: '0.8rem', color: '#64748b' }}>
-                  Selecione os eventos que deseja criar como turmas externas e sincronizar participantes automaticamente.
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={importandoEventosEduzz}
-                onClick={() => setModalEventosEduzz(false)}
-                style={{ background: 'transparent', border: 'none', fontSize: '1.15rem', fontWeight: '800', color: '#64748b', cursor: 'pointer' }}
-              >
-                ✕
-              </button>
-            </div>
-
-            {buscandoEventosEduzz ? (
-              <div style={{ padding: '2.5rem', textAlign: 'center', color: '#6d28d9', fontWeight: '700' }}>
-                Consultando eventos na API da Eduzz...
-              </div>
-            ) : listaEventosEduzz.length === 0 ? (
-              <div style={{ padding: '2rem', textAlign: 'center', background: '#f8fafc', borderRadius: '10px', color: '#64748b', fontSize: '0.86rem' }}>
-                Nenhum evento retornado pela API da Eduzz. Verifique se o token possui permissão de leitura de eventos/produtos.
-              </div>
-            ) : (
-              <>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-                  <div style={{ display: 'flex', gap: '0.5rem' }}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const all = {};
-                        listaEventosEduzz.forEach((ev) => { all[ev.eduzz_evento_id] = true; });
-                        setSelecionadosEduzz(all);
-                      }}
-                      style={{ background: '#f1f5f9', border: '1px solid #cbd5e1', padding: '0.35rem 0.7rem', borderRadius: '7px', fontSize: '0.76rem', fontWeight: '700', cursor: 'pointer' }}
-                    >
-                      Selecionar Todos ({listaEventosEduzz.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSelecionadosEduzz({})}
-                      style={{ background: '#fff', border: '1px solid #cbd5e1', padding: '0.35rem 0.7rem', borderRadius: '7px', fontSize: '0.76rem', fontWeight: '700', cursor: 'pointer' }}
-                    >
-                      Limpar Seleção
-                    </button>
-                  </div>
-
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', fontWeight: '700', color: '#0f172a', cursor: 'pointer' }}>
-                    <input
-                      type="checkbox"
-                      checked={sincronizarAlunosAoImportar}
-                      onChange={(e) => setSincronizarAlunosAoImportar(e.target.checked)}
-                    />
-                    Já puxar todos os participantes de cada evento
-                  </label>
-                </div>
-
-                <div style={{ border: '1px solid #e2e8f0', borderRadius: '10px', maxHeight: '360px', overflowY: 'auto' }}>
-                  {listaEventosEduzz.map((ev) => {
-                    const checked = Boolean(selecionadosEduzz[ev.eduzz_evento_id]);
-                    return (
-                      <label
-                        key={ev.eduzz_evento_id}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '0.75rem',
-                          padding: '0.75rem 1rem',
-                          borderBottom: '1px solid #f1f5f9',
-                          background: checked ? '#faf5ff' : '#fff',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={(e) =>
-                              setSelecionadosEduzz((prev) => ({
-                                ...prev,
-                                [ev.eduzz_evento_id]: e.target.checked
-                              }))
-                            }
-                          />
-                          <div>
-                            <div style={{ fontWeight: '800', color: '#0f172a', fontSize: '0.88rem' }}>
-                              {ev.nome}
-                            </div>
-                            <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.15rem' }}>
-                              ID Eduzz: <strong>{ev.eduzz_evento_id}</strong>
-                              {ev.data_inicio && ` • Início: ${formatarDataBR(ev.data_inicio)}`}
-                              {ev.total_inscritos > 0 && ` • ${ev.total_inscritos} inscrito(s)`}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div>
-                          {ev.ja_importado ? (
-                            <span style={{ fontSize: '0.7rem', fontWeight: '800', color: '#166534', background: '#dcfce7', padding: '0.22rem 0.55rem', borderRadius: '6px' }}>
-                              Já no Sistema (#{ev.turma_id})
-                            </span>
-                          ) : (
-                            <span style={{ fontSize: '0.7rem', fontWeight: '800', color: '#6d28d9', background: '#ede9fe', padding: '0.22rem 0.55rem', borderRadius: '6px' }}>
-                              Novo Evento
-                            </span>
-                          )}
-                        </div>
-                      </label>
-                    );
-                  })}
-                </div>
-              </>
-            )}
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.15rem', borderTop: '1px solid #f1f5f9', paddingTop: '1rem' }}>
-              <button
-                type="button"
-                disabled={importandoEventosEduzz}
-                onClick={() => setModalEventosEduzz(false)}
-                style={{ background: '#fff', border: '1px solid #cbd5e1', padding: '0.58rem 1rem', borderRadius: '8px', fontWeight: '700', cursor: 'pointer', color: '#475569' }}
-              >
-                Fechar
-              </button>
-              <button
-                type="button"
-                disabled={importandoEventosEduzz || Object.values(selecionadosEduzz).filter(Boolean).length === 0}
-                onClick={confirmarImportacaoEventosEduzz}
-                style={{
-                  background: Object.values(selecionadosEduzz).filter(Boolean).length > 0 ? '#6d28d9' : '#94a3b8',
-                  color: '#fff',
-                  border: 'none',
-                  padding: '0.58rem 1.35rem',
-                  borderRadius: '8px',
-                  fontWeight: '800',
-                  cursor: Object.values(selecionadosEduzz).filter(Boolean).length > 0 ? 'pointer' : 'not-allowed'
-                }}
-              >
-                {importandoEventosEduzz
-                  ? 'Importando Eventos e Alunos...'
-                  : `Importar ${Object.values(selecionadosEduzz).filter(Boolean).length} Evento(s)`}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* MODAL DE CRIAÇÃO / EDIÇÃO DA TURMA E METAS */}
       {modalAberto && (
         <div
@@ -1485,12 +1140,10 @@ export default function AdminCohorts() {
                   style={{ width: '100%', padding: '0.58rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.88rem', background: '#fff', boxSizing: 'border-box' }}
                 >
                   <option value="INTERNO">Turma Interna (Acelerador Empresarial / GIANTS)</option>
-                  <option value="EXTERNO_EDUZZ">Evento Externo — Eduzz / Blinket (Lista de Ingressos)</option>
                 </select>
               </div>
 
-              {form.tipo_evento === 'EXTERNO_EDUZZ' && (
-                <div>
+              <div>
                   <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '700', color: '#1d4ed8', marginBottom: '0.3rem' }}>
                     ID do Evento / Produto na Eduzz (Blinket)
                   </label>
