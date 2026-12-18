@@ -21,13 +21,11 @@ export const formatarEventoAoVivo = (ev) => {
   if (acao === 'EMISSAO_PROPOSTA') {
     const aguardaGestor = det.includes('AGUARDA GESTOR COMERCIAL');
     return {
-      titulo: aguardaGestor
-        ? `Liberação Comercial Pendente: ${emp}`
-        : `Proposta Emitida: ${emp}`,
+      titulo: aguardaGestor ? `Liberação Comercial Pendente: ${emp}` : `Proposta Emitida: ${emp}`,
       descricao: det || 'Proposta comercial registrada na mesa.',
       icone: aguardaGestor ? 'gavel' : 'description',
-      cor: aguardaGestor ? '#d97706' : '#2563eb',
-      fundo: aguardaGestor ? '#fffbeb' : '#eff6ff',
+      cor: aguardaGestor ? '#C97A10' : '#141413',
+      fundo: aguardaGestor ? '#FDF5E6' : '#E9E6DD',
       badge: aguardaGestor ? 'Aguarda Gestor' : 'Fila Financeiro',
       rota: '/approvals',
       prioridadeAlta: true,
@@ -40,8 +38,8 @@ export const formatarEventoAoVivo = (ev) => {
       titulo: `Liberação Comercial Aprovada: ${emp}`,
       descricao: det || 'Gestor autorizou a condição e encaminhou ao Financeiro.',
       icone: 'verified',
-      cor: '#059669',
-      fundo: '#ecfdf5',
+      cor: '#1A5E42',
+      fundo: '#EBF2EE',
       badge: 'Aval Comercial OK',
       rota: '/approvals',
       prioridadeAlta: true,
@@ -54,8 +52,8 @@ export const formatarEventoAoVivo = (ev) => {
       titulo: `Liberação Comercial Recusada: ${emp}`,
       descricao: det || 'Condição comercial recusada pelo gestor.',
       icone: 'cancel',
-      cor: '#dc2626',
-      fundo: '#fef2f2',
+      cor: '#E03E1A',
+      fundo: '#FBEAE6',
       badge: 'Recusa Comercial',
       rota: '/approvals',
       prioridadeAlta: true
@@ -67,8 +65,8 @@ export const formatarEventoAoVivo = (ev) => {
       titulo: `Venda Aprovada (Financeiro): ${emp}`,
       descricao: det || 'Crédito e pagamento validados.',
       icone: 'check_circle',
-      cor: '#16a34a',
-      fundo: '#dcfce7',
+      cor: '#1A5E42',
+      fundo: '#EBF2EE',
       badge: 'Venda Aprovada',
       rota: '/approvals',
       prioridadeAlta: true
@@ -80,8 +78,8 @@ export const formatarEventoAoVivo = (ev) => {
       titulo: `Aprovada c/ Ressalva: ${emp}`,
       descricao: det || 'Financeiro aprovou com condição especial.',
       icone: 'warning',
-      cor: '#d97706',
-      fundo: '#fef3c7',
+      cor: '#C97A10',
+      fundo: '#FDF5E6',
       badge: 'Com Ressalva',
       rota: '/approvals',
       prioridadeAlta: true
@@ -93,8 +91,8 @@ export const formatarEventoAoVivo = (ev) => {
       titulo: `Ajuste Solicitado: ${emp}`,
       descricao: det || 'Proposta devolvida para ajuste na mesa.',
       icone: 'reply',
-      cor: '#d97706',
-      fundo: '#fef3c7',
+      cor: '#C97A10',
+      fundo: '#FDF5E6',
       badge: 'Ajuste na Mesa',
       rota: '/interviews',
       prioridadeAlta: true
@@ -106,8 +104,8 @@ export const formatarEventoAoVivo = (ev) => {
       titulo: `Recusada pelo Financeiro: ${emp}`,
       descricao: det || 'Proposta negada na análise financeira/Serasa.',
       icone: 'block',
-      cor: '#dc2626',
-      fundo: '#fef2f2',
+      cor: '#C8281E',
+      fundo: '#FBE9E7',
       badge: 'Recusada Fin.',
       rota: '/approvals',
       prioridadeAlta: true
@@ -119,8 +117,8 @@ export const formatarEventoAoVivo = (ev) => {
       titulo: `Almoço Pago Validado: ${emp}`,
       descricao: det || 'Check-in de almoço pago (R$ 1.000) confirmado.',
       icone: 'payments',
-      cor: '#15803d',
-      fundo: '#dcfce7',
+      cor: '#1A5E42',
+      fundo: '#EBF2EE',
       badge: 'Almoço Pago',
       rota: '/lunch',
       prioridadeAlta: false
@@ -132,8 +130,8 @@ export const formatarEventoAoVivo = (ev) => {
       titulo: `Cortesia de Almoço: ${emp}`,
       descricao: det || 'Cortesia de almoço autorizada.',
       icone: 'redeem',
-      cor: '#b45309',
-      fundo: '#fef3c7',
+      cor: '#C97A10',
+      fundo: '#FDF5E6',
       badge: 'Cortesia',
       rota: '/lunch',
       prioridadeAlta: false
@@ -145,8 +143,8 @@ export const formatarEventoAoVivo = (ev) => {
       titulo: `Atendimento Sem Almoço: ${emp}`,
       descricao: det || 'Liberado para atendimento direto na mesa.',
       icone: 'event_seat',
-      cor: '#0369a1',
-      fundo: '#e0f2fe',
+      cor: '#5F5C55',
+      fundo: '#E9E6DD',
       badge: 'Sem Almoço',
       rota: '/lunch',
       prioridadeAlta: false
@@ -158,8 +156,8 @@ export const formatarEventoAoVivo = (ev) => {
       titulo: `Check-in Membro GIANTS: ${emp}`,
       descricao: det || 'Presença GIANTS confirmada.',
       icone: 'workspace_premium',
-      cor: '#7c3aed',
-      fundo: '#f5f3ff',
+      cor: '#141413',
+      fundo: '#E9E6DD',
       badge: 'GIANTS',
       rota: '/companies',
       prioridadeAlta: false
@@ -171,8 +169,8 @@ export const formatarEventoAoVivo = (ev) => {
       titulo: `Alocação em Mesa: ${emp}`,
       descricao: det || 'Participante posicionado na mesa do salão.',
       icone: 'table_restaurant',
-      cor: '#0284c7',
-      fundo: '#e0f2fe',
+      cor: '#141413',
+      fundo: '#E9E6DD',
       badge: 'Em Mesa',
       rota: '/lunch',
       prioridadeAlta: false
@@ -184,8 +182,8 @@ export const formatarEventoAoVivo = (ev) => {
       titulo: `Decisão Futura (Follow-up): ${emp}`,
       descricao: det || 'Desfecho registrado para retomada posterior.',
       icone: 'schedule',
-      cor: '#6d28d9',
-      fundo: '#ede9fe',
+      cor: '#C97A10',
+      fundo: '#FDF5E6',
       badge: 'Decisão Futura',
       rota: '/interviews',
       prioridadeAlta: false
@@ -197,8 +195,8 @@ export const formatarEventoAoVivo = (ev) => {
       titulo: `Encerrado Sem Venda: ${emp}`,
       descricao: det || 'Atendimento concluído sem fechamento.',
       icone: 'do_not_disturb_on',
-      cor: '#64748b',
-      fundo: '#f1f5f9',
+      cor: '#8C877C',
+      fundo: '#F3F2EE',
       badge: 'Não Fechou',
       rota: '/interviews',
       prioridadeAlta: false
@@ -211,8 +209,8 @@ export const formatarEventoAoVivo = (ev) => {
       titulo: `${isAdminReab ? 'Reabertura Administrativa' : 'Ficha Reaberta'}: ${emp}`,
       descricao: det || 'Ficha reaberta para novo atendimento.',
       icone: 'lock_open',
-      cor: isAdminReab ? '#dc2626' : '#ea580c',
-      fundo: isAdminReab ? '#fef2f2' : '#fff7ed',
+      cor: isAdminReab ? '#C8281E' : '#E03E1A',
+      fundo: isAdminReab ? '#FBE9E7' : '#FBEAE6',
       badge: isAdminReab ? 'Reabertura Admin' : 'Reaberta',
       rota: ev.ficha_id ? `/interviews/${ev.ficha_id}/edit` : '/interviews',
       prioridadeAlta: false
@@ -224,8 +222,8 @@ export const formatarEventoAoVivo = (ev) => {
       titulo: ev.empresa ? `Liberação Mesas GIANTS: ${ev.empresa}` : 'Liberação em Lote: Mesas GIANTS',
       descricao: det || 'Assentos liberados para entrevistas comerciais.',
       icone: 'logout',
-      cor: '#d97706',
-      fundo: '#fef3c7',
+      cor: '#C97A10',
+      fundo: '#FDF5E6',
       badge: 'Pós-Almoço',
       rota: '/lunch',
       prioridadeAlta: false
@@ -237,8 +235,8 @@ export const formatarEventoAoVivo = (ev) => {
       titulo: 'Base de Participantes Importada',
       descricao: det || 'Carga de participantes sincronizada na turma.',
       icone: 'upload_file',
-      cor: '#166534',
-      fundo: '#dcfce7',
+      cor: '#1A5E42',
+      fundo: '#EBF2EE',
       badge: 'Carga de Base',
       rota: '/admin/cohorts',
       prioridadeAlta: false
@@ -250,8 +248,8 @@ export const formatarEventoAoVivo = (ev) => {
       titulo: 'Salão de Mesas Zerado',
       descricao: det || 'Mesas removidas e participantes desvinculados.',
       icone: 'restart_alt',
-      cor: '#b45309',
-      fundo: '#fef3c7',
+      cor: '#E03E1A',
+      fundo: '#FBEAE6',
       badge: 'Reset Salão',
       rota: '/lunch',
       prioridadeAlta: false
@@ -263,8 +261,8 @@ export const formatarEventoAoVivo = (ev) => {
       titulo: `Cashback Atualizado: ${emp}`,
       descricao: det || 'Saldo de cashback ajustado para a empresa.',
       icone: 'savings',
-      cor: '#0369a1',
-      fundo: '#e0f2fe',
+      cor: '#1A5E42',
+      fundo: '#EBF2EE',
       badge: 'Cashback',
       rota: '/cashback',
       prioridadeAlta: false
@@ -280,8 +278,8 @@ export const formatarEventoAoVivo = (ev) => {
     titulo: temAlvo ? `${acaoFormatada}: ${emp}` : acaoFormatada,
     descricao: det || `Registrado por ${ev.usuario_nome || 'Operador'}`,
     icone: 'notifications',
-    cor: '#475569',
-    fundo: '#f1f5f9',
+    cor: '#8C877C',
+    fundo: '#F3F2EE',
     badge: 'Movimentação',
     rota: '/war-room',
     prioridadeAlta: false
@@ -452,48 +450,59 @@ export default function NotificationBell() {
     if (novo) tocarBeepSuave();
   };
 
+  const pendComercial = Number(resumo.pendentes_comercial || 0);
+  const pendFinanceiro = Number(resumo.pendentes_financeiro || 0);
+  const corIconeToast = toastAtivo && ['#141413', '#0f172a', '#1e293b'].includes(String(toastAtivo.cor || '').toLowerCase())
+    ? '#F3F2EE'
+    : (toastAtivo?.cor || '#E03E1A');
+
   return (
     <>
-      <div ref={dropdownRef} style={{ position: 'relative' }}>
+      <div ref={dropdownRef} style={{ position: 'relative', display: 'inline-flex' }}>
         <button
           type="button"
           onClick={() => setAberto((prev) => !prev)}
           title="Notificações & Movimentações Ao Vivo da Turma"
+          aria-label="Notificações"
           style={{
             position: 'relative',
-            background: aberto ? '#fff7ed' : '#f8fafc',
-            border: aberto ? '1.5px solid #ff5722' : '1px solid #cbd5e1',
-            color: aberto ? '#ff5722' : '#334155',
             width: '38px',
             height: '38px',
-            borderRadius: '10px',
-            display: 'flex',
+            display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
-            cursor: 'pointer'
+            background: aberto ? '#E9E6DD' : '#FAF9F5',
+            border: '1px solid #141413',
+            borderRadius: '0px',
+            color: naoLidas > 0 ? '#E03E1A' : '#141413',
+            cursor: 'pointer',
+            padding: 0
           }}
         >
-          <span className="material-symbols-outlined" style={{ fontSize: '1.25rem' }}>
+          <span className="material-symbols-outlined" style={{ fontSize: '1.2rem' }}>
             {naoLidas > 0 ? 'notifications_active' : 'notifications'}
           </span>
           {naoLidas > 0 && (
             <span
               style={{
                 position: 'absolute',
-                top: '-5px',
-                right: '-5px',
-                background: '#ef4444',
-                color: '#ffffff',
-                fontSize: '0.66rem',
-                fontWeight: '900',
+                top: '-6px',
+                right: '-6px',
                 minWidth: '18px',
                 height: '18px',
                 padding: '0 4px',
-                borderRadius: '999px',
-                display: 'flex',
+                display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                border: '2px solid #ffffff'
+                background: '#E03E1A',
+                color: '#FFFFFF',
+                border: '1px solid #141413',
+                borderRadius: '0px',
+                fontFamily: 'var(--font-mono)',
+                fontSize: '10px',
+                fontWeight: 600,
+                lineHeight: 1,
+                fontVariantNumeric: 'tabular-nums'
               }}
             >
               {naoLidas > 9 ? '9+' : naoLidas}
@@ -505,150 +514,164 @@ export default function NotificationBell() {
           <div
             style={{
               position: 'absolute',
+              top: 'calc(100% + 8px)',
               right: 0,
-              top: '46px',
-              width: '420px',
-              maxWidth: '92vw',
-              background: '#ffffff',
-              borderRadius: '14px',
-              border: '1px solid #e2e8f0',
-              boxShadow: '0 18px 40px rgba(15, 23, 42, 0.18)',
-              zIndex: 9999,
+              width: 'min(420px, calc(100vw - 24px))',
+              background: '#FAF9F5',
+              border: '1px solid #141413',
+              borderRadius: '0px',
+              zIndex: 60,
               overflow: 'hidden'
             }}
           >
-            <div style={{ padding: '0.95rem 1.1rem', borderBottom: '1px solid #e2e8f0', background: '#f8fafc' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.55rem', gap: '0.4rem' }}>
-                <span style={{ fontSize: '0.88rem', fontWeight: '800', color: '#0f172a' }}>
-                  Atividade Ao Vivo da Turma
+            {/* CABEÇALHO OBSIDIANA */}
+            <div style={{ background: '#141413', color: '#F3F2EE', padding: '0.8rem 0.95rem', borderBottom: '1px solid #141413' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#F3F2EE' }}>
+                  <span style={{ color: '#E03E1A' }}>//</span> Atividade Ao Vivo
                 </span>
-                <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap' }}>
                   <button
                     type="button"
                     onClick={alternarSom}
                     title={somAtivo ? 'Silenciar alertas sonoros' : 'Ativar alertas sonoros'}
                     style={{
-                      background: '#ffffff',
-                      border: '1px solid #cbd5e1',
-                      borderRadius: '6px',
-                      padding: '0.2rem 0.42rem',
+                      width: '26px',
+                      height: '26px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      background: somAtivo ? '#2C2C29' : '#141413',
+                      border: `1px solid ${somAtivo ? '#F3F2EE' : '#2C2C29'}`,
+                      borderRadius: '0px',
+                      color: somAtivo ? '#F3F2EE' : '#8C877C',
                       cursor: 'pointer',
-                      color: somAtivo ? '#059669' : '#94a3b8',
-                      display: 'flex',
-                      alignItems: 'center'
+                      padding: 0
                     }}
                   >
                     <span className="material-symbols-outlined" style={{ fontSize: '0.95rem' }}>
                       {somAtivo ? 'volume_up' : 'volume_off'}
                     </span>
                   </button>
+
                   {eventos.length > 0 && (
                     <button
                       type="button"
                       onClick={() => setVerHistorico((v) => !v)}
                       style={{
-                        background: verHistorico ? '#e2e8f0' : '#ffffff',
-                        border: '1px solid #cbd5e1',
-                        borderRadius: '6px',
-                        padding: '0.2rem 0.5rem',
-                        fontSize: '0.69rem',
-                        fontWeight: '700',
-                        color: '#334155',
-                        cursor: 'pointer'
+                        background: verHistorico ? '#F3F2EE' : 'transparent',
+                        color: verHistorico ? '#141413' : '#F3F2EE',
+                        border: '1px solid #2C2C29',
+                        borderRadius: '0px',
+                        padding: '0.28rem 0.5rem',
+                        fontFamily: 'var(--font-mono)',
+                        fontSize: '10px',
+                        fontWeight: 600,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.04em',
+                        cursor: 'pointer',
+                        fontVariantNumeric: 'tabular-nums'
                       }}
                     >
-                      {verHistorico ? 'Só não lidas' : `Histórico (${eventos.length})`}
+                      {verHistorico ? 'Não lidas' : `Histórico (${eventos.length})`}
                     </button>
                   )}
+
                   <button
                     type="button"
                     disabled={naoLidas === 0}
                     onClick={marcarTodasComoLidas}
                     style={{
-                      background: naoLidas > 0 ? '#ff5722' : '#ffffff',
-                      border: naoLidas > 0 ? '1px solid #ff5722' : '1px solid #cbd5e1',
-                      borderRadius: '6px',
-                      padding: '0.2rem 0.55rem',
-                      fontSize: '0.7rem',
-                      fontWeight: '700',
-                      color: naoLidas > 0 ? '#ffffff' : '#94a3b8',
-                      cursor: naoLidas > 0 ? 'pointer' : 'default'
+                      background: naoLidas > 0 ? '#E03E1A' : '#1C1B19',
+                      color: naoLidas > 0 ? '#FFFFFF' : '#5F5C55',
+                      border: `1px solid ${naoLidas > 0 ? '#E03E1A' : '#2C2C29'}`,
+                      borderRadius: '0px',
+                      padding: '0.28rem 0.52rem',
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: '10px',
+                      fontWeight: 600,
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.04em',
+                      cursor: naoLidas > 0 ? 'pointer' : 'not-allowed'
                     }}
                   >
-                    Marcar lidas
+                    Ler todas
                   </button>
                 </div>
               </div>
+            </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: papel === 'FINANCEIRO' ? '1fr' : '1fr 1fr', gap: '0.5rem' }}>
-                {papel !== 'FINANCEIRO' && (
-                  <button
-                    type="button"
-                    onClick={() => { setAberto(false); navigate('/approvals'); }}
-                    style={{
-                      background: Number(resumo.pendentes_comercial) > 0 ? '#fef3c7' : '#ffffff',
-                      border: '1px solid #fde68a',
-                      borderRadius: '8px',
-                      padding: '0.45rem 0.6rem',
-                      textAlign: 'left',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    <div style={{ fontSize: '0.66rem', fontWeight: '800', color: '#92400e', textTransform: 'uppercase' }}>
-                      1. Gestor Comercial
-                    </div>
-                    <div style={{ fontSize: '0.86rem', fontWeight: '900', color: '#78350f' }}>
-                      {resumo.pendentes_comercial || 0} pendente(s)
-                    </div>
-                  </button>
-                )}
-
+            {/* FAIXA DE FILAS / ALÇADAS (HAIRLINE GRID) */}
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: papel !== 'FINANCEIRO' ? '1fr 1fr' : '1fr',
+                gap: '1px',
+                background: '#D4D0C7',
+                borderBottom: '1px solid #141413'
+              }}
+            >
+              {papel !== 'FINANCEIRO' && (
                 <button
                   type="button"
                   onClick={() => { setAberto(false); navigate('/approvals'); }}
                   style={{
-                    background: Number(resumo.pendentes_financeiro) > 0 ? '#eff6ff' : '#ffffff',
-                    border: '1px solid #bfdbfe',
-                    borderRadius: '8px',
-                    padding: '0.45rem 0.6rem',
+                    background: pendComercial > 0 ? '#FDF5E6' : '#F3F2EE',
+                    border: 'none',
+                    borderRadius: '0px',
+                    padding: '0.6rem 0.8rem',
                     textAlign: 'left',
                     cursor: 'pointer'
                   }}
                 >
-                  <div style={{ fontSize: '0.66rem', fontWeight: '800', color: '#1e40af', textTransform: 'uppercase' }}>
-                    {papel === 'FINANCEIRO' ? 'Fila Financeiro' : '2. Fila Financeiro'}
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '9.5px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#5F5C55' }}>
+                    01 / Gestor Comercial
                   </div>
-                  <div style={{ fontSize: '0.86rem', fontWeight: '900', color: '#1e3a8a' }}>
-                    {resumo.pendentes_financeiro || 0} pendente(s)
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 600, color: pendComercial > 0 ? '#C97A10' : '#141413', marginTop: '2px', fontVariantNumeric: 'tabular-nums' }}>
+                    {pendComercial} pendente(s)
                   </div>
                 </button>
-              </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => { setAberto(false); navigate('/approvals'); }}
+                style={{
+                  background: pendFinanceiro > 0 ? '#FBEAE6' : '#F3F2EE',
+                  border: 'none',
+                  borderRadius: '0px',
+                  padding: '0.6rem 0.8rem',
+                  textAlign: 'left',
+                  cursor: 'pointer'
+                }}
+              >
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '9.5px', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#5F5C55' }}>
+                  {papel === 'FINANCEIRO' ? 'Fila Financeiro' : '02 / Fila Financeiro'}
+                </div>
+                <div style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 600, color: pendFinanceiro > 0 ? '#E03E1A' : '#141413', marginTop: '2px', fontVariantNumeric: 'tabular-nums' }}>
+                  {pendFinanceiro} pendente(s)
+                </div>
+              </button>
             </div>
 
-            <div style={{ maxHeight: '360px', overflowY: 'auto' }}>
+            {/* LISTA DE NOTIFICAÇÕES (LEDGER) */}
+            <div style={{ maxHeight: '380px', overflowY: 'auto', background: '#FAF9F5' }}>
               {listaExibida.length === 0 ? (
-                <div style={{ padding: '2rem 1rem', textAlign: 'center', color: '#64748b', fontSize: '0.82rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.6rem' }}>
-                  <span>
+                <div style={{ padding: '1.6rem 1.1rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.7rem', textAlign: 'center' }}>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11.5px', color: '#5F5C55' }}>
                     {eventos.length === 0
                       ? 'Nenhuma movimentação registrada nesta turma ainda.'
-                      : 'Tudo em dia! Nenhuma notificação não lida.'}
+                      : 'Tudo em dia. Nenhuma notificação não lida.'}
                   </span>
                   {eventos.length > 0 && !verHistorico && (
                     <button
                       type="button"
                       onClick={() => setVerHistorico(true)}
-                      style={{
-                        background: '#f1f5f9',
-                        border: '1px solid #cbd5e1',
-                        borderRadius: '7px',
-                        padding: '0.35rem 0.75rem',
-                        fontSize: '0.74rem',
-                        fontWeight: '700',
-                        color: '#334155',
-                        cursor: 'pointer'
-                      }}
+                      className="v-btn-secondary"
+                      style={{ padding: '0.36rem 0.7rem', fontSize: '10.5px' }}
                     >
-                      Ver histórico recente ({eventos.length})
+                      Ver histórico ({eventos.length})
                     </button>
                   )}
                 </div>
@@ -665,57 +688,81 @@ export default function NotificationBell() {
                         navigate(papel === 'FINANCEIRO' && (info.rota === '/lunch' || info.rota.startsWith('/interviews')) ? '/companies' : info.rota);
                       }}
                       style={{
-                        padding: '0.75rem 1.1rem',
-                        borderBottom: '1px solid #f1f5f9',
                         display: 'flex',
-                        gap: '0.7rem',
-                        cursor: 'pointer',
-                        background: jaLida ? '#ffffff' : '#fffaf5',
-                        opacity: jaLida ? 0.78 : 1
+                        alignItems: 'flex-start',
+                        gap: '0.65rem',
+                        padding: '0.75rem 0.9rem',
+                        borderBottom: '1px solid #D4D0C7',
+                        borderLeft: jaLida ? '3px solid transparent' : '3px solid #E03E1A',
+                        background: jaLida ? '#FAF9F5' : '#F3F2EE',
+                        cursor: 'pointer'
                       }}
                     >
                       <div
                         style={{
-                          width: '32px',
-                          height: '32px',
-                          minWidth: '32px',
-                          borderRadius: '8px',
-                          background: info.fundo,
-                          color: info.cor,
+                          width: '28px',
+                          height: '28px',
+                          minWidth: '28px',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          marginTop: '2px'
+                          background: info.fundo,
+                          border: '1px solid #D4D0C7',
+                          borderLeft: `3px solid ${info.cor}`,
+                          color: info.cor,
+                          borderRadius: '0px',
+                          marginTop: '1px'
                         }}
                       >
-                        <span className="material-symbols-outlined" style={{ fontSize: '1.1rem' }}>
+                        <span className="material-symbols-outlined" style={{ fontSize: '1rem' }}>
                           {info.icone}
                         </span>
                       </div>
+
                       <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.4rem' }}>
-                          <div style={{ fontSize: '0.8rem', fontWeight: '800', color: '#0f172a', lineHeight: 1.3 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.45rem' }}>
+                          <div style={{ fontFamily: 'var(--font-display)', fontSize: '12.5px', fontWeight: jaLida ? 600 : 700, color: '#141413', lineHeight: 1.28 }}>
                             {info.titulo}
                           </div>
                           {!jaLida && (
                             <span
                               title="Não lida"
                               style={{
-                                width: '8px',
-                                height: '8px',
-                                minWidth: '8px',
-                                borderRadius: '999px',
-                                background: '#ff5722',
-                                marginTop: '4px'
+                                width: '6px',
+                                height: '6px',
+                                minWidth: '6px',
+                                background: '#E03E1A',
+                                borderRadius: '0px',
+                                marginTop: '5px'
                               }}
                             />
                           )}
                         </div>
-                        <div style={{ fontSize: '0.73rem', color: '#475569', marginTop: '0.18rem', lineHeight: 1.35 }}>
+
+                        <div style={{ fontSize: '11.5px', color: '#5F5C55', marginTop: '2px', lineHeight: 1.32 }}>
                           {info.descricao}
                         </div>
-                        <div style={{ fontSize: '0.67rem', color: '#94a3b8', marginTop: '0.25rem', fontWeight: '600' }}>
-                          {ev.usuario_nome ? `${ev.usuario_nome} • ` : ''}{tempoRelativo(ev.created_at)}
+
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.35rem' }}>
+                          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: '#5F5C55', fontVariantNumeric: 'tabular-nums' }}>
+                            {ev.usuario_nome ? `${ev.usuario_nome} · ` : ''}{tempoRelativo(ev.created_at)}
+                          </span>
+                          <span
+                            style={{
+                              fontFamily: 'var(--font-mono)',
+                              fontSize: '9.5px',
+                              fontWeight: 600,
+                              textTransform: 'uppercase',
+                              letterSpacing: '0.04em',
+                              padding: '0.12rem 0.36rem',
+                              background: info.fundo,
+                              border: '1px solid #D4D0C7',
+                              color: info.cor,
+                              borderRadius: '0px'
+                            }}
+                          >
+                            {info.badge}
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -727,45 +774,67 @@ export default function NotificationBell() {
         )}
       </div>
 
+      {/* TOAST EDITORIAL (bottom-5 right-5, #141413, borda esquerda 3px #E03E1A) */}
       {toastAtivo && (
         <div
+          role="status"
+          aria-live="polite"
           style={{
             position: 'fixed',
-            top: '68px',
-            right: '24px',
-            width: '360px',
-            maxWidth: '90vw',
-            background: '#0f172a',
-            color: '#ffffff',
-            borderRadius: '12px',
-            padding: '0.95rem 1.1rem',
-            boxShadow: '0 18px 40px rgba(15, 23, 42, 0.35)',
-            borderLeft: `4px solid ${toastAtivo.cor}`,
-            zIndex: 10001,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.5rem'
+            bottom: '20px',
+            right: '20px',
+            width: 'calc(100vw - 40px)',
+            maxWidth: '380px',
+            background: '#141413',
+            color: '#F3F2EE',
+            border: '1px solid #2C2C29',
+            borderLeft: '3px solid #E03E1A',
+            borderRadius: '0px',
+            padding: '0.9rem 1rem',
+            zIndex: 9999,
+            animation: 'toastSlideIn 0.16s ease-out'
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-              <span className="material-symbols-outlined" style={{ color: toastAtivo.cor, fontSize: '1.2rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.6rem' }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', minWidth: 0, flex: 1 }}>
+              <span className="material-symbols-outlined" style={{ fontSize: '1.1rem', color: corIconeToast, marginTop: '1px', flexShrink: 0 }}>
                 {toastAtivo.icone}
               </span>
-              <span style={{ fontSize: '0.82rem', fontWeight: '800' }}>{toastAtivo.titulo}</span>
+              <span style={{ fontFamily: 'var(--font-display)', fontSize: '13.5px', fontWeight: 700, color: '#F3F2EE', lineHeight: 1.25 }}>
+                {toastAtivo.titulo}
+              </span>
             </div>
             <button
               type="button"
               onClick={() => setToastAtivo(null)}
-              style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: 0 }}
+              aria-label="Fechar notificação"
+              style={{
+                width: '24px',
+                height: '24px',
+                minWidth: '24px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: 'transparent',
+                border: '1px solid #2C2C29',
+                borderRadius: '0px',
+                color: '#F3F2EE',
+                cursor: 'pointer',
+                padding: 0
+              }}
             >
-              <span className="material-symbols-outlined" style={{ fontSize: '1rem' }}>close</span>
+              <span className="material-symbols-outlined" style={{ fontSize: '0.95rem' }}>close</span>
             </button>
           </div>
-          <div style={{ fontSize: '0.75rem', color: '#cbd5e1', lineHeight: 1.35 }}>
+
+          <div style={{ fontSize: '12px', color: '#CFCBC2', marginTop: '0.45rem', lineHeight: 1.38 }}>
             {toastAtivo.descricao}
           </div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.2rem' }}>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginTop: '0.75rem', paddingTop: '0.6rem', borderTop: '1px solid #2C2C29' }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '9.5px', textTransform: 'uppercase', letterSpacing: '0.06em', color: '#8C877C' }}>
+              {toastAtivo.badge || 'Evento ao vivo'}
+            </span>
             <button
               type="button"
               onClick={() => {
@@ -775,16 +844,8 @@ export default function NotificationBell() {
                 setToastAtivo(null);
                 navigate(rota);
               }}
-              style={{
-                background: '#ff5722',
-                color: '#ffffff',
-                border: 'none',
-                padding: '0.35rem 0.75rem',
-                borderRadius: '6px',
-                fontSize: '0.74rem',
-                fontWeight: '800',
-                cursor: 'pointer'
-              }}
+              className="v-btn-secondary-dark"
+              style={{ padding: '0.32rem 0.68rem', fontSize: '10px' }}
             >
               Acompanhar →
             </button>
