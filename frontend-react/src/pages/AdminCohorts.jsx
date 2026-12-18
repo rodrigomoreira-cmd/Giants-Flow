@@ -226,6 +226,16 @@ export default function AdminCohorts() {
     return turmas;
   }, [turmas, filtroOrigem]);
 
+  const totaisAbas = useMemo(() => {
+    let eventos = 0;
+    let entrada = 0;
+    for (const t of turmas) {
+      if (ehEventoEntrada(t)) entrada += 1;
+      else eventos += 1;
+    }
+    return { eventos, entrada };
+  }, [turmas]);
+
   const turmasDaAba = useMemo(() => {
     return turmas.filter((t) =>
       abaPrincipal === 'ENTRADA' ? ehEventoEntrada(t) : !ehEventoEntrada(t)
@@ -782,25 +792,6 @@ export default function AdminCohorts() {
 
                   <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
                     <button
-                        type="button"
-                        disabled={sincronizandoEduzzId === t.id}
-                        onClick={() => sincronizarEventoEduzz(t)}
-                        style={{
-                          background: '#6d28d9',
-                          border: 'none',
-                          color: '#ffffff',
-                          padding: '0.4rem 0.65rem',
-                          borderRadius: '7px',
-                          fontSize: '0.75rem',
-                          fontWeight: '800',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        {sincronizandoEduzzId === t.id ? 'Sincronizando...' : '↻ Sincronizar API'}
-                      </button>
-                    )}
-
-                    <button
                       type="button"
                       onClick={() => abrirModalImportacao(t)}
                       style={{
@@ -1142,20 +1133,6 @@ export default function AdminCohorts() {
                   <option value="INTERNO">Turma Interna (Acelerador Empresarial / GIANTS)</option>
                 </select>
               </div>
-
-              <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '700', color: '#1d4ed8', marginBottom: '0.3rem' }}>
-                    ID do Evento / Produto na Eduzz (Blinket)
-                  </label>
-                  <input
-                    type="text"
-                    value={form.eduzz_evento_id}
-                    onChange={(e) => setForm({ ...form, eduzz_evento_id: e.target.value })}
-                    placeholder="Ex: 2458910"
-                    style={{ width: '100%', padding: '0.58rem', borderRadius: '8px', border: '1.5px solid #93c5fd', background: '#eff6ff', fontSize: '0.88rem', boxSizing: 'border-box' }}
-                  />
-                </div>
-              )}
 
               <div>
                 <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '700', color: '#475569', marginBottom: '0.3rem' }}>
