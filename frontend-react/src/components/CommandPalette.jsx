@@ -74,16 +74,16 @@ export default function CommandPalette({ aberto, aoFechar }) {
         { tipo: 'navegacao', id: 'nav-lunch', titulo: 'Salão & Mesas', subtitulo: 'Mapa de mesas, alocação de casais e escalação de consultores', icone: 'restaurant', rota: '/lunch', cor: '#141413' },
         { tipo: 'navegacao', id: 'nav-interviews', titulo: 'Entrevistas & Fechamento', subtitulo: 'Fichas comerciais, cashback e emissão de propostas', icone: 'assignment', rota: '/interviews', cor: '#141413' }
       ] : []),
-      { tipo: 'navegacao', id: 'nav-approvals', titulo: 'Aprovações (Financeiro & Alçada)', subtitulo: 'Análise de propostas, Serasa e exportação CSV', icone: 'verified', rota: '/approvals', cor: '#1F6E3D' },
+      { tipo: 'navegacao', id: 'nav-approvals', titulo: 'Aprovações (Financeiro & Alçada)', subtitulo: 'Análise de propostas, Serasa e exportação CSV', icone: 'verified', rota: '/approvals', cor: '#1A5E42' },
       ...((isAdmin || isFinanceiro) ? [
-        { tipo: 'navegacao', id: 'nav-cashback', titulo: 'Cashback Empresas', subtitulo: 'Consulta de créditos e abatimentos por CNPJ', icone: 'savings', rota: '/cashback', cor: '#1F6E3D' }
+        { tipo: 'navegacao', id: 'nav-cashback', titulo: 'Cashback Empresas', subtitulo: 'Consulta de créditos e abatimentos por CNPJ', icone: 'savings', rota: '/cashback', cor: '#1A5E42' }
       ] : []),
       ...(isAdmin ? [
-        { tipo: 'navegacao', id: 'nav-users', titulo: 'Usuários & Acessos', subtitulo: 'Gerenciar operadores, consultores e permissões', icone: 'manage_accounts', rota: '/admin/users', cor: '#6B665D' },
-        { tipo: 'navegacao', id: 'nav-admin-comp', titulo: 'Cadastro Geral (CNPJs)', subtitulo: 'Base cadastral mestre de empresas', icone: 'corporate_fare', rota: '/admin/companies', cor: '#6B665D' },
-        { tipo: 'navegacao', id: 'nav-cohorts', titulo: 'Turmas & Eventos', subtitulo: 'Ativar/encerrar edições e configurar metas', icone: 'event', rota: '/admin/cohorts', cor: '#6B665D' },
-        { tipo: 'navegacao', id: 'nav-rules', titulo: 'Regras Comerciais', subtitulo: 'Tabela de preços, descontos e alçadas', icone: 'rule', rota: '/admin/rules', cor: '#6B665D' },
-        { tipo: 'navegacao', id: 'nav-audit', titulo: 'Trilha de Auditoria', subtitulo: 'Histórico completo de ações críticas no evento', icone: 'history_edu', rota: '/admin/audit', cor: '#6B665D' }
+        { tipo: 'navegacao', id: 'nav-users', titulo: 'Usuários & Acessos', subtitulo: 'Gerenciar operadores, consultores e permissões', icone: 'manage_accounts', rota: '/admin/users', cor: '#5F5C55' },
+        { tipo: 'navegacao', id: 'nav-admin-comp', titulo: 'Cadastro Geral (CNPJs)', subtitulo: 'Base cadastral mestre de empresas', icone: 'corporate_fare', rota: '/admin/companies', cor: '#5F5C55' },
+        { tipo: 'navegacao', id: 'nav-cohorts', titulo: 'Turmas & Eventos', subtitulo: 'Ativar/encerrar edições e configurar metas', icone: 'event', rota: '/admin/cohorts', cor: '#5F5C55' },
+        { tipo: 'navegacao', id: 'nav-rules', titulo: 'Regras Comerciais', subtitulo: 'Tabela de preços, descontos e alçadas', icone: 'rule', rota: '/admin/rules', cor: '#5F5C55' },
+        { tipo: 'navegacao', id: 'nav-audit', titulo: 'Trilha de Auditoria', subtitulo: 'Histórico completo de ações críticas no evento', icone: 'history_edu', rota: '/admin/audit', cor: '#5F5C55' }
       ] : [])
     ];
     return base;
@@ -161,7 +161,7 @@ export default function CommandPalette({ aberto, aoFechar }) {
           subtitulo: `${p.produto_nome || 'Contrato'} · Status: ${String(p.status_aprovacao || 'pendente').toUpperCase()}`,
           icone: 'receipt_long',
           rota: '/approvals',
-          cor: '#1F6E3D',
+          cor: '#1A5E42',
           textoCopiar: proto,
           rotuloCopiar: 'Protocolo'
         };
@@ -265,7 +265,7 @@ export default function CommandPalette({ aberto, aoFechar }) {
               style={{
                 fontFamily: "'IBM Plex Mono', monospace",
                 fontSize: '0.66rem',
-                color: '#6B665D',
+                color: '#5F5C55',
                 fontWeight: 500,
                 textTransform: 'uppercase',
                 letterSpacing: '0.06em'
@@ -295,7 +295,7 @@ export default function CommandPalette({ aberto, aoFechar }) {
         {/* Lista de resultados */}
         <div style={{ maxHeight: '380px', overflowY: 'auto', padding: '0.4rem' }}>
           {resultados.length === 0 ? (
-            <div style={{ padding: '2rem 1rem', textAlign: 'center', color: '#6B665D', fontSize: '0.86rem' }}>
+            <div style={{ padding: '2rem 1rem', textAlign: 'center', color: '#5F5C55', fontSize: '0.86rem' }}>
               Nenhum resultado encontrado para <strong style={{ color: '#141413' }}>"{busca}"</strong> nesta turma.
             </div>
           ) : (
@@ -314,7 +314,7 @@ export default function CommandPalette({ aberto, aoFechar }) {
                     padding: '0.62rem 0.78rem',
                     borderRadius: 0,
                     cursor: 'pointer',
-                    background: ativo ? '#ECEAE2' : 'transparent',
+                    background: ativo ? '#E9E6DD' : 'transparent',
                     border: ativo ? '1px solid #141413' : '1px solid transparent',
                     borderLeft: ativo ? '3px solid #E03E1A' : '3px solid transparent',
                     boxShadow: 'none'
@@ -327,7 +327,7 @@ export default function CommandPalette({ aberto, aoFechar }) {
                         height: '32px',
                         borderRadius: 0,
                         background: ativo ? '#141413' : '#F3F2EE',
-                        border: `1px solid ${ativo ? '#141413' : '#D8D4CB'}`,
+                        border: `1px solid ${ativo ? '#141413' : '#D4D0C7'}`,
                         color: ativo ? '#E03E1A' : item.cor,
                         display: 'flex',
                         alignItems: 'center',
@@ -356,7 +356,7 @@ export default function CommandPalette({ aberto, aoFechar }) {
                         style={{
                           fontFamily: "'IBM Plex Mono', monospace",
                           fontSize: '0.68rem',
-                          color: '#6B665D',
+                          color: '#5F5C55',
                           fontVariantNumeric: 'tabular-nums',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
@@ -402,7 +402,7 @@ export default function CommandPalette({ aberto, aoFechar }) {
             gap: '0.5rem',
             fontFamily: "'IBM Plex Mono', monospace",
             fontSize: '0.64rem',
-            color: '#6B665D',
+            color: '#5F5C55',
             letterSpacing: '0.04em',
             textTransform: 'uppercase'
           }}

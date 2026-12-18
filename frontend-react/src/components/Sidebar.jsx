@@ -244,7 +244,7 @@ export default function Sidebar() {
           fontFamily: "'IBM Plex Mono', monospace",
           fontSize: '0.62rem',
           fontWeight: 600,
-          color: '#6B665D',
+          color: '#5F5C55',
           letterSpacing: '0.08em',
           textTransform: 'uppercase',
           marginBottom: '0.4rem',
@@ -275,7 +275,7 @@ export default function Sidebar() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', minWidth: 0 }}>
           <span
             className="material-symbols-outlined"
-            style={{ fontSize: '1.15rem', flexShrink: 0, color: ativo ? '#E03E1A' : '#6B665D' }}
+            style={{ fontSize: '1.15rem', flexShrink: 0, color: ativo ? '#E03E1A' : '#5F5C55' }}
           >
             {item.icon}
           </span>
@@ -320,7 +320,7 @@ export default function Sidebar() {
               color: '#FFFFFF',
               fontFamily: "'IBM Plex Mono', monospace",
               fontSize: '0.6rem',
-              fontWeight: 700,
+              fontWeight: 600,
               fontVariantNumeric: 'tabular-nums',
               display: 'flex',
               alignItems: 'center',
@@ -411,7 +411,7 @@ export default function Sidebar() {
                     style={{
                       fontFamily: "'IBM Plex Mono', monospace",
                       fontSize: '0.6rem',
-                      color: '#6B665D',
+                      color: '#5F5C55',
                       fontWeight: 500,
                       display: 'block',
                       whiteSpace: 'nowrap',
@@ -457,14 +457,14 @@ export default function Sidebar() {
           </div>
 
           {/* Bloco 2: Jornada Operacional do Evento */}
-          <div style={{ marginBottom: '1rem', borderTop: '1px solid #D8D4CB', paddingTop: '0.85rem' }}>
+          <div style={{ marginBottom: '1rem', borderTop: '1px solid #D4D0C7', paddingTop: '0.85rem' }}>
             {renderSectionLabel('02', 'Operação do Evento')}
             <nav>{menuOperacao.map(renderItemMenu)}</nav>
           </div>
 
           {/* Bloco 3: Administração (Visível apenas para ADMIN) */}
           {isAdmin && (
-            <div style={{ borderTop: '1px solid #D8D4CB', paddingTop: '0.85rem' }}>
+            <div style={{ borderTop: '1px solid #D4D0C7', paddingTop: '0.85rem' }}>
               {renderSectionLabel('03', 'Administração')}
               <nav>{menuAdmin.map(renderItemMenu)}</nav>
             </div>

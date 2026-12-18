@@ -1,26 +1,41 @@
 /* ============================================================================
-   GIANTS FLOW — DESIGN SYSTEM VÉRTICE. (Swiss Editorial Zero-Radius)
-   Fontes (Space Grotesk + IBM Plex Mono) carregadas via index.html
+   DESIGN SYSTEM — VÉRTICE. (Swiss Editorial Zero-Radius)
+   Aplicado ao GIANTS Flow (Vite + React + CSS puro, sem Tailwind)
    ============================================================================ */
 
 :root {
+  /* Paleta Base */
   --color-paper: #F3F2EE;
   --color-surface: #FAF9F5;
+  --color-selected: #E9E6DD;
   --color-obsidian: #141413;
+  --color-obsidian-line: #2C2C29;
+  --color-stone: #5F5C55;
+  --color-rule: #D4D0C7;
+  --color-bar-track: #DFDDD6;
   --color-vermilion: #E03E1A;
+  --color-vermilion-hover: #C43314;
+  --color-green: #1A5E42;
+
+  /* Tons semânticos auxiliares */
   --color-vermilion-soft: #FBEAE6;
-  --color-rule: #D8D4CB;
-  --color-selected: #ECEAE2;
-  --color-stone: #6B665D;
-  --color-green: #1F6E3D;
-  --color-green-soft: #EDF5F0;
+  --color-green-soft: #EBF2EE;
   --color-warning: #C97A10;
   --color-warning-soft: #FDF5E6;
   --color-error: #C8281E;
   --color-error-soft: #FBE9E7;
 
-  --font-sans: 'Space Grotesk', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* Etapas do Funil (01 a 05) */
+  --stage-01-prospeccao: #141413;
+  --stage-02-qualificacao: #8C877C;
+  --stage-03-proposta: #C97A10;
+  --stage-04-negociacao: #E03E1A;
+  --stage-05-fechamento: #1A5E42;
+
+  /* Tipografia */
+  --font-display: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: var(--font-display);
+  --font-mono: 'IBM Plex Mono', monospace;
 }
 
 /* ============================================================
@@ -38,7 +53,7 @@ body {
   padding: 0;
   background-color: var(--color-paper);
   color: var(--color-obsidian);
-  font-family: var(--font-sans);
+  font-family: var(--font-display);
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -62,7 +77,7 @@ pre {
   color: #FFFFFF;
 }
 
-/* Alinhamento numérico editorial em tabelas e atalhos */
+/* Alinhamento numérico editorial em tabelas, valores e atalhos */
 table,
 th,
 td,
@@ -74,11 +89,315 @@ kbd,
 @media screen {
   th {
     font-family: var(--font-mono);
-    letter-spacing: 0.04em;
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
   }
 }
 
-/* Preserva formatos circulares quando explicitamente necessário (ex.: mesas/avatares) */
+/* Escape explícito para preservar círculos (ex.: mesas redondas no salão) */
 .keep-round {
   border-radius: 9999px !important;
+}
+
+/* ============================================================
+   UTILITÁRIOS E PADRÕES DE COMPONENTES VÉRTICE.
+   (Prontos para uso nas refatorações de página em JSX)
+   ============================================================ */
+
+/* --- Tipografia --- */
+.v-wordmark {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: var(--color-obsidian);
+}
+.v-kpi-hero {
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 1024px) {
+  .v-kpi-hero {
+    font-size: 52px;
+  }
+}
+.v-kpi {
+  font-family: var(--font-display);
+  font-size: clamp(22px, 2.2vw, 36px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.v-card-title {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--color-obsidian);
+}
+.v-label-mono {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--color-stone);
+}
+.v-nav-index {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--color-vermilion);
+}
+
+/* --- Masthead Superior --- */
+.v-masthead {
+  min-height: 68px;
+  background-color: var(--color-paper);
+  border-bottom: 1px solid var(--color-obsidian);
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+
+/* --- Split Workspace (Visão Geral: 68% Papel / 32% Obsidiana) --- */
+.v-split {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 100%;
+}
+.v-split-paper {
+  width: 100%;
+  background-color: var(--color-paper);
+  color: var(--color-obsidian);
+}
+.v-split-obsidian {
+  width: 100%;
+  background-color: var(--color-obsidian);
+  color: var(--color-paper);
+  border-top: 1px solid var(--color-obsidian);
+}
+@media (min-width: 1024px) {
+  .v-split {
+    flex-direction: row;
+  }
+  .v-split-paper {
+    width: 68%;
+    border-right: 1px solid var(--color-obsidian);
+  }
+  .v-split-obsidian {
+    width: 32%;
+    border-top: none;
+  }
+}
+
+/* --- Faixa Ticker Strip (Kanban / War Room) --- */
+.v-ticker {
+  display: flex;
+  align-items: stretch;
+  background-color: var(--color-obsidian);
+  color: var(--color-paper);
+  border-bottom: 1px solid var(--color-obsidian);
+  overflow-x: auto;
+}
+.v-ticker-cell {
+  flex: 1 0 180px;
+  padding: 14px 18px;
+  border-right: 1px solid var(--color-obsidian-line);
+}
+.v-ticker-cell:last-child {
+  border-right: none;
+}
+
+/* --- Kanban Full-Bleed (5 colunas iguais) --- */
+.v-kanban-scroll {
+  width: 100%;
+  overflow-x: auto;
+  background-color: var(--color-paper);
+}
+.v-kanban {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  min-width: 1120px;
+  border-top: 1px solid var(--color-rule);
+}
+.v-kanban-col {
+  border-right: 1px solid var(--color-rule);
+  background-color: var(--color-paper);
+  min-height: 420px;
+  display: flex;
+  flex-direction: column;
+}
+.v-kanban-col:last-child {
+  border-right: none;
+}
+
+/* --- Botões --- */
+.v-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  background-color: var(--color-vermilion);
+  color: #FFFFFF;
+  border: 1px solid var(--color-vermilion);
+  border-radius: 0px;
+  padding: 0.58rem 0.95rem;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+.v-btn-primary:hover:not(:disabled) {
+  background-color: var(--color-vermilion-hover);
+  border-color: var(--color-vermilion-hover);
+}
+
+.v-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  background-color: var(--color-surface);
+  color: var(--color-obsidian);
+  border: 1px solid var(--color-obsidian);
+  border-radius: 0px;
+  padding: 0.58rem 0.95rem;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+.v-btn-secondary:hover:not(:disabled) {
+  background-color: var(--color-selected);
+}
+
+.v-btn-secondary-dark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  background-color: var(--color-paper);
+  color: var(--color-obsidian);
+  border: 1px solid var(--color-paper);
+  border-radius: 0px;
+  padding: 0.58rem 0.95rem;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+.v-btn-secondary-dark:hover:not(:disabled) {
+  background-color: #FFFFFF;
+}
+
+/* --- Barras de Progresso e Funil --- */
+.v-progress-track {
+  width: 100%;
+  height: 8px;
+  background-color: var(--color-bar-track);
+  border-radius: 0px;
+  overflow: hidden;
+}
+.v-progress-fill {
+  height: 100%;
+  background-color: var(--color-obsidian);
+  border-radius: 0px;
+}
+.v-funnel-track {
+  width: 100%;
+  height: 10px;
+  background-color: var(--color-obsidian-line);
+  border-radius: 0px;
+  overflow: hidden;
+}
+.v-funnel-fill {
+  height: 100%;
+  background-color: var(--color-paper);
+  border-radius: 0px;
+}
+.v-funnel-fill.is-bottleneck {
+  background-color: var(--color-vermilion);
+}
+
+/* --- Tabela Ledger --- */
+.v-ledger {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.v-ledger thead th {
+  background-color: var(--color-surface);
+  color: var(--color-stone);
+  border-bottom: 1px solid var(--color-obsidian);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  padding: 10px 12px;
+  text-align: left;
+}
+.v-ledger tbody td {
+  border-bottom: 1px solid var(--color-rule);
+  padding: 11px 12px;
+  font-size: 13px;
+  color: var(--color-obsidian);
+}
+.v-ledger tbody tr:hover {
+  background-color: var(--color-surface);
+}
+.v-ledger tbody tr.is-selected {
+  background-color: var(--color-selected);
+  box-shadow: inset 3px 0 0 var(--color-vermilion);
+}
+
+/* --- Indicador de Etapa (StageIndicator: 6x6px + mono 11px uppercase) --- */
+.v-stage {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-obsidian);
+}
+.v-stage-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 0px;
+}
+
+/* --- Toast Editorial --- */
+.v-toast {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  background-color: var(--color-obsidian);
+  color: var(--color-paper);
+  border-left: 3px solid var(--color-vermilion);
+  border-radius: 0px;
+  padding: 12px 16px;
 }

@@ -76,7 +76,7 @@ function LayoutComSidebar({ children }) {
   }, []);
 
   return (
-    <div
+    <div className="vertice-shell" data-tv={isModoTv ? 'true' : 'false'}
       style={{
         display: 'flex',
         width: '100vw',
@@ -118,7 +118,7 @@ function LayoutComSidebar({ children }) {
                 style={{
                   padding: '2.5rem',
                   textAlign: 'center',
-                  color: '#6B665D',
+                  color: '#5F5C55',
                   fontFamily: "'IBM Plex Mono', monospace",
                   fontWeight: 600,
                   fontSize: '0.72rem',

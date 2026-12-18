@@ -139,7 +139,7 @@ export function AuthCallbackPopup() {
             fontFamily: "'IBM Plex Mono', monospace",
             fontSize: '0.64rem',
             fontWeight: 600,
-            color: '#6B665D',
+            color: '#5F5C55',
             textTransform: 'uppercase',
             letterSpacing: '0.08em',
             marginBottom: '0.75rem'
@@ -346,7 +346,7 @@ export default function Login() {
             fontFamily: "'IBM Plex Mono', monospace",
             fontSize: '0.64rem',
             fontWeight: 600,
-            color: '#6B665D',
+            color: '#5F5C55',
             textTransform: 'uppercase',
             letterSpacing: '0.09em',
             marginBottom: '1.25rem'
@@ -391,7 +391,7 @@ export default function Login() {
                 fontFamily: "'IBM Plex Mono', monospace",
                 fontSize: '0.64rem',
                 fontWeight: 500,
-                color: '#6B665D',
+                color: '#5F5C55',
                 textTransform: 'uppercase',
                 letterSpacing: '0.08em'
               }}
@@ -401,11 +401,11 @@ export default function Login() {
           </div>
         </div>
 
-        <div style={{ borderTop: '1px solid #D8D4CB', paddingTop: '1.25rem', marginBottom: '1.5rem' }}>
+        <div style={{ borderTop: '1px solid #D4D0C7', paddingTop: '1.25rem', marginBottom: '1.5rem' }}>
           <p
             style={{
               fontFamily: "'Space Grotesk', system-ui, sans-serif",
-              color: '#6B665D',
+              color: '#5F5C55',
               fontSize: '0.9rem',
               margin: 0,
               lineHeight: 1.5
@@ -474,12 +474,12 @@ export default function Login() {
           style={{
             marginTop: '1.5rem',
             paddingTop: '0.9rem',
-            borderTop: '1px solid #D8D4CB',
+            borderTop: '1px solid #D4D0C7',
             display: 'flex',
             justifyContent: 'space-between',
             fontFamily: "'IBM Plex Mono', monospace",
             fontSize: '0.62rem',
-            color: '#6B665D',
+            color: '#5F5C55',
             textTransform: 'uppercase',
             letterSpacing: '0.06em'
           }}

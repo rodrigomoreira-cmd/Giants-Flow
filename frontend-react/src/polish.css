@@ -1,6 +1,8 @@
 /* ==========================================================================
-   ACABAMENTO VISUAL VÉRTICE. & MICROINTERAÇÕES GLOBAIS (GIANTS FLOW)
-   Zero-radius, flat, alto contraste, foco cirúrgico em #E03E1A
+   ACABAMENTO VÉRTICE. & NORMALIZAÇÃO GLOBAL SEGURA (GIANTS FLOW)
+   - Zero-radius + flat em todas as telas operacionais
+   - Isola Modo TV ([data-tv="true"]) e rotas de PDF (fora de .vertice-shell)
+   - Preserva rádios, .keep-round e elementos circulares (border-radius: 50%)
    ========================================================================== */
 
 /* 1. Scrollbars discretas e retas */
@@ -12,61 +14,95 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #C4BFB5;
-  border-radius: 0;
+  background: #BDB8AE;
+  border-radius: 0px;
 }
 ::-webkit-scrollbar-thumb:hover {
   background: #141413;
 }
 
-/* 2. Transições secas de página, modais e toasts */
+/* 2. Transições secas */
 @keyframes pageFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(2px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(2px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
-
 @keyframes modalScaleIn {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
-
 @keyframes toastSlideIn {
-  from {
-    opacity: 0;
-    transform: translateX(16px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
+  from { opacity: 0; transform: translateX(16px); }
+  to   { opacity: 1; transform: translateX(0); }
 }
-
 @keyframes skeletonShimmer {
-  0% {
-    background-position: 200% 0;
-  }
-  100% {
-    background-position: -200% 0;
-  }
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }
 
 main > div > div {
   animation: pageFadeIn 0.16s ease-out;
 }
 
-/* 3. Feedback tátil flat (sem elevação/sombra) */
+/* 3. Camada global zero-radius / flat nas páginas operacionais (sem tocar Modo TV nem PDFs) */
+@media screen {
+  .vertice-shell:not([data-tv="true"]) *:not(.keep-round):not([style*="border-radius: 50%"]):not(input[type="radio"]) {
+    border-radius: 0px !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+  }
+
+  /* Remapeamento seguro de fundos SaaS legados (React serializa hex inline para rgb()) */
+  .vertice-shell:not([data-tv="true"]) main > div [style*="background: rgb(255, 87, 34)"],
+  .vertice-shell:not([data-tv="true"]) main > div [style*="background-color: rgb(255, 87, 34)"],
+  .vertice-shell:not([data-tv="true"]) main > div [style*="background: rgb(234, 88, 12)"],
+  .vertice-shell:not([data-tv="true"]) main > div [style*="background-color: rgb(234, 88, 12)"],
+  .vertice-shell:not([data-tv="true"]) main > div [style*="linear-gradient"][style*="rgb(255, 87, 34)"] {
+    background: var(--color-vermilion) !important;
+  }
+
+  .vertice-shell:not([data-tv="true"]) main > div [style*="background: rgb(248, 250, 252)"],
+  .vertice-shell:not([data-tv="true"]) main > div [style*="background-color: rgb(248, 250, 252)"] {
+    background-color: var(--color-paper) !important;
+  }
+
+  .vertice-shell:not([data-tv="true"]) main > div [style*="background: rgb(255, 255, 255)"],
+  .vertice-shell:not([data-tv="true"]) main > div [style*="background-color: rgb(255, 255, 255)"] {
+    background-color: var(--color-surface) !important;
+  }
+
+  .vertice-shell:not([data-tv="true"]) main > div [style*="background: rgb(241, 245, 249)"],
+  .vertice-shell:not([data-tv="true"]) main > div [style*="background-color: rgb(241, 245, 249)"] {
+    background-color: var(--color-selected) !important;
+  }
+
+  .vertice-shell:not([data-tv="true"]) main > div [style*="background: rgb(15, 23, 42)"],
+  .vertice-shell:not([data-tv="true"]) main > div [style*="background-color: rgb(15, 23, 42)"] {
+    background-color: var(--color-obsidian) !important;
+  }
+
+  /* Divisórias internas slate (#e2e8f0) -> hairline editorial (#D4D0C7) */
+  .vertice-shell:not([data-tv="true"]) main > div [style*="border: 1px solid rgb(226, 232, 240)"],
+  .vertice-shell:not([data-tv="true"]) main > div [style*="border-bottom: 1px solid rgb(226, 232, 240)"],
+  .vertice-shell:not([data-tv="true"]) main > div [style*="border-top: 1px solid rgb(226, 232, 240)"],
+  .vertice-shell:not([data-tv="true"]) main > div [style*="border-right: 1px solid rgb(226, 232, 240)"],
+  .vertice-shell:not([data-tv="true"]) main > div [style*="border-left: 1px solid rgb(226, 232, 240)"] {
+    border-color: var(--color-rule) !important;
+  }
+
+  /* Tabelas legadas no padrão Ledger */
+  .vertice-shell:not([data-tv="true"]) main > div table {
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+  .vertice-shell:not([data-tv="true"]) main > div thead th {
+    border-bottom: 1px solid var(--color-obsidian) !important;
+  }
+  .vertice-shell:not([data-tv="true"]) main > div tbody td {
+    border-bottom: 1px solid var(--color-rule) !important;
+  }
+}
+
+/* 4. Feedback tátil flat */
 div[style*="cursor: pointer"],
 button[style*="cursor: pointer"] {
   transition: background-color 0.12s ease,
@@ -74,60 +110,60 @@ button[style*="cursor: pointer"] {
               color 0.12s ease,
               opacity 0.12s ease;
 }
-
-div[style*="cursor: pointer"]:hover {
-  box-shadow: none;
-}
-
 button[style*="cursor: pointer"]:not(:disabled):hover {
   filter: brightness(0.95);
 }
-
 button[style*="cursor: pointer"]:not(:disabled):active {
   opacity: 0.88;
 }
 
-/* 4. Realce editorial nas linhas de tabela */
+/* 5. Hover editorial em linhas de tabela */
 tbody tr {
   transition: background-color 0.12s ease;
 }
 tbody tr:hover {
-  background-color: #ECEAE2 !important;
+  background-color: var(--color-surface) !important;
 }
 
-/* 5. Foco acessível em #E03E1A sem halo difuso */
+/* 6. Foco acessível em #E03E1A sem halo difuso */
 input:focus,
 select:focus,
 textarea:focus {
-  border-color: #E03E1A !important;
-  outline: 1px solid #E03E1A;
+  border-color: var(--color-vermilion) !important;
+  outline: 1px solid var(--color-vermilion);
   outline-offset: -1px;
   box-shadow: none !important;
 }
-
 button:focus-visible,
 a:focus-visible {
-  outline: 2px solid #E03E1A;
+  outline: 2px solid var(--color-vermilion);
   outline-offset: 2px;
 }
 
-/* 6. Skeleton Loader zero-radius em tons papel */
-.skeleton-box {
-  background: linear-gradient(90deg, #ECEAE2 25%, #DFDCD3 50%, #ECEAE2 75%);
-  background-size: 200% 100%;
-  animation: skeletonShimmer 1.4s infinite linear;
-  border-radius: 0;
+/* Exceção: input interno sem borda no CommandPalette */
+.palette-search-input:focus {
+  border-color: transparent !important;
+  outline: none !important;
+  box-shadow: none !important;
 }
 
-/* 7. Utilitário de cópia rápida */
+/* 7. Skeleton Loader zero-radius */
+.skeleton-box {
+  background: linear-gradient(90deg, var(--color-selected) 25%, var(--color-bar-track) 50%, var(--color-selected) 75%);
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.4s infinite linear;
+  border-radius: 0px;
+}
+
+/* 8. Utilitário de cópia rápida */
 .btn-copy-chip {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  background: #FAF9F5;
-  border: 1px solid #D8D4CB;
-  color: #141413;
-  border-radius: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-rule);
+  color: var(--color-obsidian);
+  border-radius: 0px;
   padding: 0.12rem 0.42rem;
   font-family: var(--font-mono);
   font-size: 0.68rem;
@@ -137,13 +173,7 @@ a:focus-visible {
   transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 .btn-copy-chip:hover {
-  background: #FBEAE6;
-  border-color: #E03E1A;
-  color: #E03E1A;
-}
-/* Exceção: input interno sem borda no CommandPalette */
-.palette-search-input:focus {
-  border-color: transparent !important;
-  outline: none !important;
-  box-shadow: none !important;
+  background: var(--color-vermilion-soft);
+  border-color: var(--color-vermilion);
+  color: var(--color-vermilion);
 }

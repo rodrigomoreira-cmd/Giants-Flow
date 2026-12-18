@@ -142,21 +142,21 @@ export function SystemModalProvider({ children }) {
     modalAtual?.tipo === 'erro'
       ? '#C8281E'
       : modalAtual?.tipo === 'sucesso'
-      ? '#1F6E3D'
+      ? '#1A5E42'
       : '#C97A10';
 
   const headerBg =
     modalAtual?.tipo === 'erro'
       ? '#FBE9E7'
       : modalAtual?.tipo === 'sucesso'
-      ? '#EDF5F0'
+      ? '#EBF2EE'
       : '#FDF5E6';
 
   const headerTexto =
     modalAtual?.tipo === 'erro'
       ? '#9E1F17'
       : modalAtual?.tipo === 'sucesso'
-      ? '#15502C'
+      ? '#134430'
       : '#8A5208';
 
   return (
@@ -168,8 +168,8 @@ export function SystemModalProvider({ children }) {
         <div
           style={{
             position: 'fixed',
-            bottom: '1.25rem',
-            right: '1.25rem',
+            bottom: '20px',
+            right: '20px',
             zIndex: 10050,
             display: 'flex',
             flexDirection: 'column',
@@ -189,9 +189,9 @@ export function SystemModalProvider({ children }) {
                   pointerEvents: 'auto',
                   cursor: 'pointer',
                   background: '#141413',
-                  color: '#FAF9F5',
+                  color: '#F3F2EE',
                   border: '1px solid #141413',
-                  borderLeft: `4px solid ${isErro ? '#E03E1A' : isAviso ? '#C97A10' : '#1F6E3D'}`,
+                  borderLeft: `3px solid ${isErro ? '#E03E1A' : isAviso ? '#C97A10' : '#1A5E42'}`,
                   borderRadius: 0,
                   padding: '0.72rem 0.95rem',
                   boxShadow: 'none',
@@ -333,7 +333,7 @@ export function SystemModalProvider({ children }) {
               style={{
                 padding: '0.85rem 1.25rem',
                 background: '#F3F2EE',
-                borderTop: '1px solid #D8D4CB',
+                borderTop: '1px solid #D4D0C7',
                 display: 'flex',
                 justifyContent: 'flex-end',
                 gap: '0.55rem'

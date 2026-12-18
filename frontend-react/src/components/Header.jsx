@@ -34,12 +34,12 @@ export default function Header() {
   if (esconderModoTv) return null;
 
   return (
-    <header
+    <header className="v-masthead"
       style={{
-        background: '#FAF9F5',
+        background: '#F3F2EE',
         borderBottom: turmaEncerrada ? '2px solid #C97A10' : '1px solid #141413',
         padding: '0.68rem 1.5rem',
-        minHeight: '64px',
+        minHeight: '68px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
@@ -47,7 +47,7 @@ export default function Header() {
         flexWrap: 'wrap',
         position: 'sticky',
         top: 0,
-        zIndex: 10,
+        zIndex: 40,
         boxShadow: 'none'
       }}
     >
@@ -71,7 +71,7 @@ export default function Header() {
             fontFamily: "'IBM Plex Mono', monospace",
             fontSize: '0.66rem',
             fontWeight: 600,
-            color: '#6B665D',
+            color: '#5F5C55',
             textTransform: 'uppercase',
             letterSpacing: '0.08em',
             whiteSpace: 'nowrap'
@@ -95,9 +95,9 @@ export default function Header() {
             fontSize: '0.84rem',
             outline: 'none',
             cursor: 'pointer',
-            minWidth: 'min(260px, 100%)',
+            minWidth: 'min(200px, 100%)',
             maxWidth: '420px',
-            flex: '0 1 340px'
+            flex: '1 1 200px'
           }}
         >
           {turmasVisiveis.map((t) => (
@@ -164,7 +164,7 @@ export default function Header() {
             alignItems: 'center',
             gap: '0.45rem',
             background: '#F3F2EE',
-            border: '1px solid #D8D4CB',
+            border: '1px solid #D4D0C7',
             borderRadius: 0,
             padding: '0.38rem 0.7rem',
             color: '#141413',
@@ -181,13 +181,13 @@ export default function Header() {
           <kbd
             style={{
               background: '#FAF9F5',
-              border: '1px solid #D8D4CB',
+              border: '1px solid #D4D0C7',
               borderRadius: 0,
               padding: '0.06rem 0.35rem',
               fontFamily: "'IBM Plex Mono', monospace",
               fontSize: '0.64rem',
               fontWeight: 600,
-              color: '#6B665D'
+              color: '#5F5C55'
             }}
           >
             Ctrl+K
@@ -221,9 +221,9 @@ export default function Header() {
             display: 'inline-flex',
             alignItems: 'center',
             gap: '0.4rem',
-            background: turmaEncerrada ? '#FDF5E6' : '#EDF5F0',
-            border: turmaEncerrada ? '1px solid #C97A10' : '1px solid #1F6E3D',
-            color: turmaEncerrada ? '#8A5208' : '#1F6E3D',
+            background: turmaEncerrada ? '#FDF5E6' : '#EBF2EE',
+            border: turmaEncerrada ? '1px solid #C97A10' : '1px solid #1A5E42',
+            color: turmaEncerrada ? '#8A5208' : '#1A5E42',
             padding: '0.28rem 0.6rem',
             borderRadius: 0,
             fontFamily: "'IBM Plex Mono', monospace",
@@ -239,7 +239,7 @@ export default function Header() {
               display: 'inline-block',
               width: '6px',
               height: '6px',
-              background: turmaEncerrada ? '#C97A10' : '#1F6E3D'
+              background: turmaEncerrada ? '#C97A10' : '#1A5E42'
             }}
           />
           {turmaEncerrada ? 'Somente Consulta' : 'Turma Ativa'}
