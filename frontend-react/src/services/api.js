@@ -908,7 +908,7 @@ async function rotearSupabase(method, endpoint, body) {
     const { data, error } = await supabase
       .from('mesas')
       .update({ capacidade_total: Number(body.capacidade_total) })
-      .or(`id.eq.${id},numero.eq.${id}`)
+      .or(id > 2147483647 ? `numero.eq.${id}` : `id.eq.${id},numero.eq.${id}`)
       .select()
       .single();
     if (error) throw new Error(error.message);
@@ -924,7 +924,7 @@ async function rotearSupabase(method, endpoint, body) {
         entrevistador_id: ids[0] || null,
         tem_entrevistador: ids.length > 0
       })
-      .or(`id.eq.${id},numero.eq.${id}`)
+      .or(id > 2147483647 ? `numero.eq.${id}` : `id.eq.${id},numero.eq.${id}`)
       .select()
       .single();
     if (error) throw new Error(error.message);
@@ -952,9 +952,8 @@ async function rotearSupabase(method, endpoint, body) {
     if (!turmaId) throw new Error('Turma não informada para zerar mesas.');
     const baseTurma = turmaId * 1000;
 
-    // 1. Remove todas as mesas da turma (e eventuais mesas globais legadas < 1000)
+    // 1. Remove apenas as mesas da turma informada
     await supabase.from('mesas').delete().gte('numero', baseTurma).lt('numero', baseTurma + 1000);
-    await supabase.from('mesas').delete().lt('numero', 1000);
 
     // 2. Desvincula mesa_alocada e assento_alocado de todas as fichas dessa turma (mantendo clientes e almoço intactos)
     const { data: atualizadas, error } = await supabase
