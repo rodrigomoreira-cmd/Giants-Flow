@@ -9,7 +9,7 @@ import { SystemModalProvider } from './context/ModalContext';
 import { useRealtimeSync } from './hooks/useRealtimeSync';
 
 import Login, { AuthCallbackPopup } from './pages/Login';
-import { obterSessaoValida, iniciarMonitorSessao } from './lib/session';
+import { obterSessaoValida, iniciarMonitorSessao, sessaoSupabaseValidada, validarSessaoSupabase } from './lib/session';
 import Home from './pages/Home';
 import ProposalContractPdf from './pages/ProposalContractPdf';
 import FichaPdf from './pages/FichaPdf';
@@ -29,16 +29,80 @@ const AdminCohorts = lazy(() => import('./pages/AdminCohorts'));
 const AdminRules = lazy(() => import('./pages/AdminRules'));
 const AuditLogs = lazy(() => import('./pages/AuditLogs'));
 
-function obterSessaoAtual() {
-  iniciarMonitorSessao();
-  return obterSessaoValida();
-}
-
 function RotaAutorizada({ children, permitir, bloquear }) {
-  const sessao = obterSessaoAtual();
-  if (!sessao) return <Navigate to="/login" replace />;
+  const [estado, setEstado] = useState(() => {
+    const s = obterSessaoValida();
+    if (!s) return { status: 'negado', sessao: null };
+    if (sessaoSupabaseValidada()) return { status: 'ok', sessao: s };
+    return { status: 'verificando', sessao: s };
+  });
 
-  const papel = String(sessao?.usuario?.papel || sessao?.papel || '').toUpperCase();
+  useEffect(() => {
+    iniciarMonitorSessao();
+    let ativo = true;
+
+    const verificar = async () => {
+      const local = obterSessaoValida();
+      if (!local) {
+        if (ativo) setEstado({ status: 'negado', sessao: null });
+        return;
+      }
+      if (sessaoSupabaseValidada()) {
+        if (ativo) setEstado({ status: 'ok', sessao: local });
+        return;
+      }
+      const ok = await validarSessaoSupabase(false);
+      if (!ativo) return;
+      if (!ok) {
+        setEstado({ status: 'negado', sessao: null });
+        return;
+      }
+      setEstado({ status: 'ok', sessao: obterSessaoValida() || local });
+    };
+
+    verificar();
+
+    const onSessaoAtualizada = () => {
+      const atual = obterSessaoValida();
+      if (!ativo) return;
+      if (!atual) {
+        setEstado({ status: 'negado', sessao: null });
+      } else if (sessaoSupabaseValidada()) {
+        setEstado({ status: 'ok', sessao: atual });
+      }
+    };
+
+    window.addEventListener('sessao_atualizada', onSessaoAtualizada);
+    return () => {
+      ativo = false;
+      window.removeEventListener('sessao_atualizada', onSessaoAtualizada);
+    };
+  }, []);
+
+  if (estado.status === 'negado') return <Navigate to="/login" replace />;
+  if (estado.status === 'verificando') {
+    return (
+      <div
+        style={{
+          minHeight: '100vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: '#F3F2EE',
+          color: '#5F5C55',
+          fontFamily: "'IBM Plex Mono', monospace",
+          fontWeight: 600,
+          fontSize: '0.72rem',
+          letterSpacing: '0.08em',
+          textTransform: 'uppercase',
+        }}
+      >
+        Validando sessão...
+      </div>
+    );
+  }
+
+  const papel = String(estado.sessao?.usuario?.papel || estado.sessao?.papel || '').toUpperCase();
   if (Array.isArray(permitir) && !permitir.includes(papel)) {
     return <Navigate to="/home" replace />;
   }

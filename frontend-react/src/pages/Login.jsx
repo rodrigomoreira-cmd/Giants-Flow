@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { salvarSessao } from '../lib/session';
+import { salvarSessao, limparSessaoLocal } from '../lib/session';
 
 const DOMINIO_PERMITIDO = '@grupoacelerador.com.br';
 const AUTH_CHANNEL = 'giants_oauth_channel';
@@ -10,6 +10,7 @@ async function sincronizarPerfilGoogle(session) {
   const email = String(session?.user?.email || '').trim().toLowerCase();
   if (!email.endsWith(DOMINIO_PERMITIDO)) {
     await supabase.auth.signOut();
+    limparSessaoLocal();
     throw new Error('Acesso restrito exclusivamente a colaboradores @grupoacelerador.com.br.');
   }
 
@@ -21,6 +22,7 @@ async function sincronizarPerfilGoogle(session) {
 
   if (perfilErr || !perfil || perfil.ativo === false) {
     await supabase.auth.signOut();
+    limparSessaoLocal();
     throw new Error('Seu e-mail corporativo ainda não está habilitado ou está inativo no GIANTS Flow.');
   }
 
@@ -184,6 +186,7 @@ export default function Login() {
   useEffect(() => {
     let ativo = true;
     let processando = false;
+    let retornoSucessoRecebido = false;
 
     const processarSessao = async (session) => {
       if (!session || !ativo || processando) return;
@@ -207,16 +210,27 @@ export default function Login() {
         setErro(msg.error || 'Falha na autenticação com o Google.');
         setCarregando(false);
       } else if (msg.type === 'GIANTS_OAUTH_SUCCESS') {
+        if (retornoSucessoRecebido || processando) return;
+        retornoSucessoRecebido = true;
         setCarregando(true);
+        const { data: atual } = await supabase.auth.getSession();
+        if (atual?.session?.access_token === msg.access_token) {
+          await processarSessao(atual.session);
+          return;
+        }
         const { data, error } = await supabase.auth.setSession({
           access_token: msg.access_token,
           refresh_token: msg.refresh_token
         });
         if (error) {
+          retornoSucessoRecebido = false;
           setErro(error.message);
           setCarregando(false);
         } else if (data?.session) {
           await processarSessao(data.session);
+        } else {
+          retornoSucessoRecebido = false;
+          setCarregando(false);
         }
       }
     };
