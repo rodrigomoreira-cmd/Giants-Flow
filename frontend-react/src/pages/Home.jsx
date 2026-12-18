@@ -79,6 +79,7 @@ export default function Home() {
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [atualizadoEm, setAtualizadoEm] = useState(null);
   const [abaRadarEsquerda, setAbaRadarEsquerda] = useState('aguardando'); // 'aguardando' | 'em_mesa' | 'followup'
+  const [feedExpandido, setFeedExpandido] = useState(false);
 
   const carregarCockpit = useCallback(async (silencioso = false) => {
     try {
@@ -765,15 +766,15 @@ export default function Home() {
       </section>
 
       {/* COLUNA DIREITA (32% OBSIDIANA #141413) */}
-      <aside className="v-split-obsidian" style={{ padding: '1.5rem 1.35rem', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+      <aside className="v-split-obsidian" style={{ padding: '1.2rem 1.15rem', display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '0.6rem', marginBottom: '0.9rem', borderBottom: '1px solid #2C2C29' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '0.5rem', marginBottom: '0.7rem', borderBottom: '1px solid #2C2C29' }}>
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, letterSpacing: '0.07em', textTransform: 'uppercase', color: '#F3F2EE' }}>
               <span style={{ color: '#E03E1A' }}>//</span> Funil do Evento
             </span>
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: '#8C877C', textTransform: 'uppercase' }}>Base {totalElegiveis}</span>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.58rem' }}>
             {etapasFunil.map((et) => {
               const pct = pctFunil(et.qtd);
               return (
@@ -795,8 +796,8 @@ export default function Home() {
           </div>
         </div>
 
-        <div style={{ borderTop: '1px solid #2C2C29', paddingTop: '1.25rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.85rem' }}>
+        <div style={{ borderTop: '1px solid #2C2C29', paddingTop: '1rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.6rem' }}>
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, letterSpacing: '0.07em', textTransform: 'uppercase', color: '#F3F2EE' }}>
               <span style={{ color: '#E03E1A' }}>//</span> Momento da Aplicação
             </span>
@@ -809,9 +810,9 @@ export default function Home() {
               {resumoSalao.semMomentoQtd} ficha(s) ainda sem momento definido
             </div>
           )}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
             {resumoSalao.rankingMomentos.map((item) => (
-              <div key={item.chave} style={{ padding: '0.6rem 0.7rem', border: `1px solid ${item.lider ? '#E03E1A' : '#2C2C29'}`, background: item.lider ? '#1D1816' : '#181816' }}>
+              <div key={item.chave} style={{ padding: '0.45rem 0.65rem', border: `1px solid ${item.lider ? '#E03E1A' : '#2C2C29'}`, background: item.lider ? '#1D1816' : '#181816' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.35rem' }}>
                   <span style={{ fontSize: '12px', fontWeight: 600, color: '#F3F2EE' }}>{item.icone} {item.titulo}</span>
                   {item.lider && (
@@ -830,8 +831,8 @@ export default function Home() {
           </div>
         </div>
 
-        <div style={{ borderTop: '1px solid #2C2C29', paddingTop: '1.25rem', flex: 1 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.9rem' }}>
+        <div style={{ borderTop: '1px solid #2C2C29', paddingTop: '1rem', display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.65rem' }}>
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, letterSpacing: '0.07em', textTransform: 'uppercase', color: '#F3F2EE' }}>
               <span style={{ color: '#E03E1A' }}>//</span> Alertas & Feed Ao Vivo
             </span>
@@ -841,7 +842,7 @@ export default function Home() {
           </div>
 
           {resumoSalao.propAlertas.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', marginBottom: '1rem' }}>
+            <div className="v-obsidian-scroll" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '0.8rem', maxHeight: '170px', overflowY: 'auto', paddingRight: '0.25rem' }}>
               {resumoSalao.propAlertas.map((alerta) => {
                 const isRecusada = ['recusada', 'recusado', 'negado'].includes(String(alerta.status_aprovacao || '').toLowerCase());
                 return (
@@ -864,37 +865,65 @@ export default function Home() {
 
           {feedAoVivo.length === 0 ? (
             <p style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: '#8C877C', margin: 0 }}>Nenhuma movimentação registrada nesta turma ainda.</p>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              {feedAoVivo.slice(0, 12).map((ev) => {
-                const info = formatarEventoAoVivo(ev);
-                const corIcone = ['#0f172a', '#1e293b', '#334155', '#141413'].includes(String(info.cor || '').toLowerCase()) ? '#F3F2EE' : (info.cor || '#E03E1A');
-                return (
-                  <div
-                    key={ev.id}
-                    onClick={() => navigate(isFinanceiro && (info.rota === '/lunch' || info.rota.startsWith('/interviews')) ? '/companies' : info.rota)}
-                    style={{ borderBottom: '1px solid #2C2C29', padding: '0.68rem 0.1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.6rem', cursor: 'pointer' }}
-                  >
-                    <div style={{ display: 'flex', gap: '0.55rem', minWidth: 0, flex: 1 }}>
-                      <div style={{ width: '26px', height: '26px', minWidth: '26px', border: '1px solid #2C2C29', background: '#1C1B19', color: corIcone, display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: '1px' }}>
-                        <span className="material-symbols-outlined" style={{ fontSize: '0.95rem' }}>{info.icone}</span>
-                      </div>
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ fontWeight: 600, fontSize: '12.5px', color: '#F3F2EE', lineHeight: 1.3 }}>{info.titulo}</div>
-                        <div style={{ fontSize: '11.5px', color: '#A39F95', marginTop: '2px', lineHeight: 1.3 }}>{info.descricao}</div>
-                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: '#8C877C', marginTop: '3px', fontVariantNumeric: 'tabular-nums' }}>
-                          {ev.usuario_nome ? `${ev.usuario_nome} · ` : ''}{tempoRelativo(ev.created_at)}
+          ) : (() => {
+            const LIMITE_FECHADO = 4;
+            const LIMITE_ABERTO = 12;
+            const totalLimitado = Math.min(feedAoVivo.length, LIMITE_ABERTO);
+            const itensFeed = feedAoVivo.slice(0, feedExpandido ? LIMITE_ABERTO : LIMITE_FECHADO);
+            const restantes = totalLimitado - LIMITE_FECHADO;
+            return (
+              <>
+                <div
+                  className={feedExpandido ? 'v-obsidian-scroll' : undefined}
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    maxHeight: feedExpandido ? '360px' : 'none',
+                    overflowY: feedExpandido ? 'auto' : 'visible',
+                    paddingRight: feedExpandido ? '0.3rem' : 0
+                  }}
+                >
+                  {itensFeed.map((ev) => {
+                    const info = formatarEventoAoVivo(ev);
+                    const corIcone = ['#0f172a', '#1e293b', '#334155', '#141413'].includes(String(info.cor || '').toLowerCase()) ? '#F3F2EE' : (info.cor || '#E03E1A');
+                    return (
+                      <div
+                        key={ev.id}
+                        onClick={() => navigate(isFinanceiro && (info.rota === '/lunch' || info.rota.startsWith('/interviews')) ? '/companies' : info.rota)}
+                        style={{ borderBottom: '1px solid #2C2C29', padding: '0.52rem 0.1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.55rem', cursor: 'pointer' }}
+                      >
+                        <div style={{ display: 'flex', gap: '0.5rem', minWidth: 0, flex: 1 }}>
+                          <div style={{ width: '24px', height: '24px', minWidth: '24px', border: '1px solid #2C2C29', background: '#1C1B19', color: corIcone, display: 'flex', alignItems: 'center', justifyContent: 'center', marginTop: '1px' }}>
+                            <span className="material-symbols-outlined" style={{ fontSize: '0.9rem' }}>{info.icone}</span>
+                          </div>
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <div style={{ fontWeight: 600, fontSize: '12px', color: '#F3F2EE', lineHeight: 1.28 }}>{info.titulo}</div>
+                            <div style={{ fontSize: '11px', color: '#A39F95', marginTop: '2px', lineHeight: 1.3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{info.descricao}</div>
+                            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '9.5px', color: '#8C877C', marginTop: '2px', fontVariantNumeric: 'tabular-nums' }}>
+                              {ev.usuario_nome ? `${ev.usuario_nome} · ` : ''}{tempoRelativo(ev.created_at)}
+                            </div>
+                          </div>
                         </div>
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '9px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', padding: '0.14rem 0.36rem', border: '1px solid #2C2C29', background: '#1C1B19', color: '#F3F2EE', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                          {info.badge}
+                        </span>
                       </div>
-                    </div>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '9.5px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', padding: '0.16rem 0.4rem', border: '1px solid #2C2C29', background: '#1C1B19', color: '#F3F2EE', whiteSpace: 'nowrap', flexShrink: 0 }}>
-                      {info.badge}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+                    );
+                  })}
+                </div>
+                {restantes > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setFeedExpandido((v) => !v)}
+                    className="v-btn-secondary-dark"
+                    style={{ width: '100%', justifyContent: 'center', marginTop: '0.6rem', padding: '0.4rem 0.65rem', fontSize: '10px' }}
+                  >
+                    {feedExpandido ? 'Recolher feed' : `Ver mais (${restantes}) →`}
+                  </button>
+                )}
+              </>
+            );
+          })()}
         </div>
       </aside>
     </div>
