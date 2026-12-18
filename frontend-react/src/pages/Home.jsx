@@ -391,7 +391,7 @@ export default function Home() {
   ];
 
   return (
-    <div className="v-split" style={{ flex: 1 }}>
+    <div className="v-split" style={{ flex: '1 0 auto' }}>
       {/* COLUNA ESQUERDA (68% PAPEL #F3F2EE) */}
       <section className="v-split-paper" style={{ padding: '1.5rem 1.75rem', display: 'flex', flexDirection: 'column', gap: '1.4rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap', paddingBottom: '1.1rem', borderBottom: '1px solid #141413' }}>
