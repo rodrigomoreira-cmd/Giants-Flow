@@ -200,11 +200,58 @@ export default function AdminCohorts() {
   };
 
   const excluirTurma = async (t) => {
-    if (!(await confirmarSistema(`Deseja excluir a turma #${t.id} — ${t.nome}?`, { tipo: 'erro', titulo: 'Excluir Turma', textoConfirmar: 'Excluir Turma', corConfirmar: '#dc2626' }))) return;
     try {
-      await api.delete(`/turmas/${t.id}`);
-      setTurmas((prev) => prev.filter((item) => item.id !== t.id));
+      const resumo = await api.get(`/turmas/${t.id}/resumo-exclusao`);
+      const partes = [];
+      if (Number(resumo.fichas || 0) > 0) partes.push(`${resumo.fichas} ficha(s)`);
+      if (Number(resumo.aplicacoes || 0) > 0) partes.push(`${resumo.aplicacoes} aplicação(ões)`);
+      if (Number(resumo.propostas || 0) > 0) partes.push(`${resumo.propostas} proposta(s)`);
+      if (Number(resumo.analises_financeiras || 0) > 0) partes.push(`${resumo.analises_financeiras} análise(s) financeira(s)`);
+      if (Number(resumo.entrevistas || 0) > 0) partes.push(`${resumo.entrevistas} entrevista(s)`);
+      if (Number(resumo.mesas || 0) > 0) partes.push(`${resumo.mesas} mesa(s)`);
+
+      const avisoVinculos = partes.length > 0
+        ? `Também serão excluídos permanentemente: ${partes.join(', ')}.`
+        : 'Esta turma não possui vínculos operacionais.';
+      const avisoOutraTurma = Number(resumo.propostas_outra_turma || 0) > 0
+        ? ` Atenção: ${resumo.propostas_outra_turma} proposta(s) vinculada(s) a aplicações desta turma pertencem a outra turma e também serão removidas.`
+        : '';
+      const avisoAuditoria = Number(resumo.auditoria_preservada || 0) > 0
+        ? ` (${resumo.auditoria_preservada} evento(s) em auditoria serão preservados.)`
+        : '';
+
+      const mensagem = `Tem certeza que deseja excluir definitivamente a turma #${t.id} — ${t.nome}? ${avisoVinculos}${avisoOutraTurma} Esta ação não pode ser desfeita.${avisoAuditoria}`;
+
+      const confirmado = await confirmarSistema(mensagem, {
+        tipo: 'erro',
+        titulo: partes.length > 0 ? 'Excluir Turma e Vínculos' : 'Excluir Turma',
+        textoConfirmar: 'Excluir Definitivamente',
+        corConfirmar: '#dc2626'
+      });
+      if (!confirmado) return;
+
+      const resultado = await api.delete(`/turmas/${t.id}`);
+      const restantes = turmas.filter((item) => item.id !== t.id);
+      setTurmas(restantes);
+      if (String(turmaSelecionada) === String(t.id) && restantes.length > 0) {
+        mudarTurma(restantes[0].id);
+      }
       await recarregarTurmas();
+
+      const r = resultado?.removidos || {};
+      const totalRemovidos =
+        Number(r.fichas || 0) +
+        Number(r.aplicacoes || 0) +
+        Number(r.propostas || 0) +
+        Number(r.analises_financeiras || 0) +
+        Number(r.entrevistas || 0) +
+        Number(r.mesas || 0);
+      alertaSistema(
+        totalRemovidos > 0
+          ? `Turma #${t.id} excluída com sucesso (${totalRemovidos} registro(s) vinculado(s) removido(s)).`
+          : `Turma #${t.id} excluída com sucesso.`,
+        { tipo: 'sucesso', titulo: 'Turma Excluída' }
+      );
     } catch (err) {
       alertaSistema(err.message || 'Não foi possível excluir esta turma.');
     }
@@ -828,7 +875,7 @@ export default function AdminCohorts() {
                     <button
                       type="button"
                       onClick={() => excluirTurma(t)}
-                      title="Excluir turma sem vínculos"
+                      title="Excluir turma (apenas ADMIN)"
                       style={{
                         background: '#fef2f2',
                         border: '1px solid #fecaca',

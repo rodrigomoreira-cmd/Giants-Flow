@@ -646,15 +646,17 @@ async function rotearSupabase(method, endpoint, body) {
     if (error) throw new Error(error.message);
     return data;
   }
+  if (method === 'GET' && /^\/turmas\/\d+\/resumo-exclusao$/.test(path)) {
+    const id = Number(path.split('/')[2]);
+    const { data, error } = await supabase.rpc('fn_resumo_exclusao_turma', { p_turma_id: id });
+    if (error) throw new Error(error.message);
+    return data;
+  }
   if (method === 'DELETE' && /^\/turmas\/\d+$/.test(path)) {
     const id = Number(path.split('/')[2]);
-    const { count } = await supabase.from('vw_fichas_operacao').select('id', { count: 'exact', head: true }).eq('turma_id', id);
-    if ((count || 0) > 0) {
-      throw new Error(`Não é possível excluir: existem ${count} fichas vinculadas a esta turma.`);
-    }
-    const { error } = await supabase.from('turmas').delete().eq('id', id);
+    const { data, error } = await supabase.rpc('fn_excluir_turma_admin', { p_turma_id: id });
     if (error) throw new Error(error.message);
-    return { ok: true };
+    return data;
   }
 
   // ================= AUXILIARES =================
