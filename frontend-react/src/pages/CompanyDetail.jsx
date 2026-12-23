@@ -185,12 +185,31 @@ export default function CompanyDetail() {
               <span style={{ fontWeight: '600', color: '#1e293b' }}>{empresa?.entrevistador_nome || 'Rodrigo Moreira'}</span>
             </div>
             <div>
-              <span style={{ color: '#64748b', display: 'block', fontSize: '0.75rem', fontWeight: '600' }}>ESPECIALISTA</span>
-              <span style={{ color: '#334155' }}>{empresa?.especialista_nome || 'Equipa GIANTS'}</span>
+              <span style={{ color: '#64748b', display: 'block', fontSize: '0.75rem', fontWeight: '600' }}>CLASSIFICAÇÃO</span>
+              <span style={{
+                display: 'inline-block',
+                marginTop: '0.15rem',
+                fontSize: '0.74rem',
+                fontWeight: '800',
+                padding: '0.16rem 0.55rem',
+                borderRadius: '999px',
+                background: String(empresa?.vendedor_nome || '').trim() ? '#e0e7ff' : '#f1f5f9',
+                color: String(empresa?.vendedor_nome || '').trim() ? '#3730a3' : '#475569',
+                border: String(empresa?.vendedor_nome || '').trim() ? '1px solid #a5b4fc' : '1px solid #cbd5e1'
+              }}>
+                {String(empresa?.vendedor_nome || '').trim() ? 'Lead Base' : 'Lead Novo'}
+              </span>
+            </div>
+            <div>
+              <span style={{ color: '#64748b', display: 'block', fontSize: '0.75rem', fontWeight: '600' }}>VENDEDOR (CLOSER)</span>
+              <span style={{ color: '#334155' }}>
+                {String(empresa?.vendedor_nome || '').trim() || 'Sem vendedor'}
+                {String(empresa?.vendedor_departamento || '').trim() ? ` (${empresa.vendedor_departamento})` : ''}
+              </span>
             </div>
             <div>
               <span style={{ color: '#64748b', display: 'block', fontSize: '0.75rem', fontWeight: '600' }}>SDR</span>
-              <span style={{ color: '#334155' }}>{empresa?.sdr_nome || 'Equipa Comercial'}</span>
+              <span style={{ color: '#334155' }}>{String(empresa?.sdr_nome || '').trim() || 'Não atribuído'}</span>
             </div>
           </div>
         </div>

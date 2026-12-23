@@ -1,59 +1,89 @@
 # Contexto Vivo do Sistema — GIANTS Flow (`sistema-eventos`)
 
-**Última atualização:** 2026-12-21
+**Última atualização:** 2026-12-23
 **Ambiente Frontend (Produção):** `https://giants-flow.acelerador.workers.dev` (Cloudflare Workers Static Assets)
 **Banco de Dados Único:** Supabase PostgreSQL (`zipqekimxdgxxmccewlg.supabase.co`)
+**Caminho local atual:** `C:\Projetos\sistema-eventos\codigo` (frontend em `frontend-react`)
+
+## Acordo de Trabalho
+- Sempre validar em etapas (queries somente leitura ou inspeção de arquivos) e aguardar retorno do usuário antes de gerar migrations, queries finais ou patches de código.
 
 ## 1. Arquitetura e Fonte Única de Verdade
-- **Banco de Dados Único:** Supabase PostgreSQL (`zipqekimxdgxxmccewlg.supabase.co`), plano Free (500 MB disco / 5 GB egress mensal).
-- **Frontend React (`frontend-react`):** Hospedado no Cloudflare Workers Static Assets (`wrangler.jsonc`), conectando diretamente ao Supabase via chave pública `anon` (`VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` configuradas em *Build variables*). Deploy automático via Workers Builds conectado à branch `main` de `rodrigomoreira-cmd/Giants-Flow` (`npm run build` -> `npx wrangler deploy`).
+- **Frontend React (`frontend-react`):** Hospedado no Cloudflare Workers Static Assets (`wrangler.jsonc`), conectando diretamente ao Supabase via chave pública `anon` (`VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` configuradas em *Build variables*). Deploy automático via Workers Builds conectado à branch `main` de `rodrigomoreira-cmd/Giants-Flow` (`npm run build` -> `npx wrangler deploy`). Dependências atuais incluem `xlsx` (`^0.18.5`) e `wrangler` (`^4.173.1`) no `package-lock.json` oficial.
 - **Cliente Supabase (`frontend-react/src/lib/supabase.js`):** Instância única com `persistSession: true`, `autoRefreshToken: true` e `detectSessionInUrl: true`. `src/services/supabaseClient.js` apenas reexporta `../lib/supabase`.
 - **Conexão Backend (`src/infrastructure/database/connection.js`):** Lê `process.env.DATABASE_URL` como fonte única com SSL automático e contexto RLS via `AsyncLocalStorage`.
 - **Escopo Ativo:** Operação central de turmas, fichas, entrevistas, mesas, propostas, aprovações e financeiro/cashback. Integração Eduzz/Blinket removida do repositório (commit `7678273`).
 - **Design System (`VÉRTICE.`):** Tokens oficiais consolidados em `index.css` (`#E9E6DD` / `#2C2C29`), wrapper `.vertice-shell` em `App.jsx` e normalização global em `polish.css`. `Home.jsx` migrado para Split Workspace (Papel / Obsidiana) em CSS Grid (`.v-split` com `align-items: stretch` e `overflow-x: clip`, `.v-quick-grid` 1/2/3/4 colunas). `NotificationBell.jsx` migrado para o padrão **VÉRTICE.** (`e1170d5` / `5220f55`).
+- **Script de deploy (`scripts/push-deploy.ps1`):** Ainda referencia o caminho antigo `C:\Users\rodrigo.moreira_grup\Desktop\sistema-eventos` — atualizar se voltar a usá-lo neste ambiente.
 
 ## 2. Segurança, Sessão, Autenticação OAuth e RLS
 - **Expiração de Sessão em Cache (`frontend-react/src/lib/session.js`):** Controle central de TTL (padrão `480` minutos via `VITE_SESSION_TTL_MINUTES`), integrado ao `Login.jsx` e `App.jsx` com `supabase.auth.signOut()` automático ao expirar.
 - **Autenticação Google Corporativa (`@grupoacelerador.com.br`):**
   - Redirect URLs registradas no projeto para `https://giants-flow.acelerador.workers.dev` e `https://giants-flow.acelerador.workers.dev/**` (pendente apenas confirmar/marcar no checklist pós-deploy).
   - Rota `/auth/callback` + detector `isJanelaOAuthPopup()` via `localStorage` (`giants_oauth_popup_ts`) no `App.jsx` e `Login.jsx` para contornar a limpeza de `window.name` pelo Chrome após redirect cross-origin.
-- **Incidente Diagnosticado — "Estado Fantasma `anon`" (2026-12-18):**
+- **Incidente — "Estado Fantasma `anon`" (2026-12-18):**
   - Causa confirmada para indicadores zerados e telas vazias (`Início`, `Empresas`, `Salão & Mesas`, `Entrevistas`, `Cashback`, `Usuários & Acessos`, `Cadastro Geral`): `sessao_operador` permaneceu em cache (login em `18/12/2026, 14:30:35`, JWT interno expirado às `15:30:35`, `cacheExpiresAt` até `22:30:35`) sem existir `sb-*-auth-token` no `localStorage` nem no `sessionStorage`.
-  - Como `session.js` validava apenas `cacheExpiresAt || expiresAt` (sem chamar `supabase.auth.getSession()` nem escutar `onAuthStateChange`), o app continuava exibindo o usuário como logado (`ADMIN`) e enviava consultas como `anon`. O PostgREST devolvia `HTTP 200` com `[]` silenciosamente nas tabelas com RLS, enquanto `auditoria_eventos` e `turmas` (`rls=false`) continuavam carregando.
-  - **Correção pendente de aplicação/push:** atualizar `session.js` (`validarSessaoSupabase`, `limparSessaoLocal`, listener `onAuthStateChange`), `App.jsx` (`RotaAutorizada` aguardando validação da sessão Supabase) e `Login.jsx` (`limparSessaoLocal` em recusa + deduplicação de `setSession()` entre `BroadcastChannel` e `storage`).
+  - Como `session.js` validava apenas `cacheExpiresAt || expiresAt`, o app seguia exibindo o usuário como logado (`ADMIN`) e enviava consultas como `anon` (PostgREST retornando `HTTP 200` com `[]` nas tabelas com RLS).
+  - **Status:** Correção já presente no `origin/main` no commit `4a151f8` (`fix(auth): validar sessao Supabase Auth e evitar estado fantasma anon`); validar em produção o fluxo **Sair → Entrar com Google Corporativo**.
 - **RLS no Supabase (`public`):**
   - Funções auxiliares **`SECURITY DEFINER`** `public.fn_app_user_role()` e `public.fn_app_user_id()` (`STABLE`, `SET search_path = public, pg_temp`): priorizam `current_setting('app.user_role'/'app.current_user_id', true)` (backend Node / n8n / scripts SQL) e fazem fallback para `public.usuarios` (`ativo IS TRUE`, `UPPER(TRIM(papel))`) via `auth.jwt() ->> 'email'`. A normalização de caixa é necessária porque `public.usuarios.papel` mistura `'admin'`, `'ADMIN'`, `'aprovador'`, `'entrevistador'` e `'FINANCEIRO'`.
   - **22 policies atualizadas** nas 8 tabelas protegidas (`analises_financeiras`, `aplicacoes`, `fichas`, `log_auditoria`, `produtos`, `propostas`, `regras_comerciais`, `usuarios`), preservando `usuarios_select_authenticated` (`SELECT` para `authenticated`). Verificado: zero policies antigas restando com `current_setting`.
   - `public.vw_fichas_operacao` usa `security_invoker=true` (herda as policies de `public.fichas`).
   - `public.sync_health_status` possui `rls=true` com `sync_health_read_auth` (`SELECT | true`) e `sync_health_write_auth` (`ALL | true`) — `roles` ainda pendentes de conferência.
-  - **Tabelas sem RLS (`rls=false`):** `public.auditoria_eventos`, `public.turmas` e `public.mesas` (avaliar ativação de RLS restrito a `authenticated` após blindar o fluxo de login/JWT).
+  - **Tabelas sem RLS (`rls=false`):** `public.auditoria_eventos`, `public.turmas` e `public.mesas` (avaliar ativação de RLS restrito a `authenticated` após validar o fluxo de login/JWT).
 
 ## 3. Otimização de Consumo e Realtime (Supabase Free)
 - **Auditoria Essencial (`public.fn_registrar_auditoria`):** Registra em `log_auditoria` somente o diff JSONB dos campos alterados (`OLD` vs `NEW`), reduzindo o banco de **338 MB** para **~21 MB** (< 4,5% da cota gratuita). *Atenção:* ainda lê somente `current_setting('app.*')` — pendente atualizar para `fn_app_user_id()` / `fn_app_user_role()`.
 - **Publicação Supabase (`supabase_realtime`):** Habilitada com `REPLICA IDENTITY FULL` em `fichas`, `propostas`, `mesas`, `turmas`.
 - **Frontend React:** `<SincronizadorRealtime />` global no `App.jsx` + `useRealtimeListener` em modo silencioso nas 9 telas operacionais (`WarRoom`, `Home`, `Companies`, `CompanyDetail`, `Approvals`, `Interviews`, `InterviewDetail`, `Lunch`, `CashbackCompanies`). `NotificationBell.jsx` consome via evento global `giants:realtime-sync` (com fallback de polling em 30s).
 
-## 4. Schema Relevante & Débitos Técnicos Abertos
-- **Volume de dados confirmado (2026-12-18):**
+## 4. Integração ERP / SGA e Rastreamento de Vendedor & SDR (2026-12-23)
+- **Origem `gold."Gold_ERP_Vendas"`:**
+  - `"vendendor"` (Closer / Especialista) -> gravado como `vendedor_nome`.
+  - `"vendendorSDR"` (SDR) -> gravado como `sdr_nome`.
+  - `"departamento"` -> gravado como `vendedor_departamento` (vinculado à mesma venda selecionada para `vendedor_nome`; `'-'` e `'Não Informado'` viram `NULL`).
+  - Sem filtro de departamento na carga (todas as vendas válidas com `COALESCE("devolucao", 0) = 0` e sem `%cancelad%` em `statusDescricao`/`statusContrato` entram no cashback e na busca de pessoas; `vendedor_departamento` fica armazenado para futura distribuição de `Lead Novo` para o time `Comercial`).
+  - Higienização: substitui `CHR(160)` por espaço e colapsa `\s+`; transforma em `NULL` os placeholders `'VENDA ONLINE'`, `'Sem Operação SDR'` e `'SDR Desativado'`.
+  - Prioridade independente por papel (`vendedor_nome` e `sdr_nome`), com match por CNPJ de 14 dígitos e fallback por razão social (`dataAtualizacao DESC NULLS LAST, ordem_venda DESC`).
+  - Regra de classificação: `vendedor_nome` preenchido (qualquer departamento) = **Lead Base**; vazio = **Lead Novo**.
+- **Origem `silver."Silver_SGA_Pessoas"`:**
+  - `LEFT JOIN` via `ssp."pesId"::text = gsi."pesId"::text` (unicidade validada: `40.062` linhas / `40.062` IDs distintos; `38.945` telefones e `40.031` e-mails preenchidos; `0` casos preenchidos só no Gold entre os IDs presentes na Silver).
+  - `telefone` e `email` passaram a vir de `ssp."pesTelefone"` e `ssp."pesEmail"`; `cpf` foi removido da query de origem e do upsert (valores já gravados em `public.fichas` permanecem intactos).
+- **Schema Supabase & Snapshot Validado (2026-12-23):**
+  - Adicionadas `vendedor_nome`, `vendedor_departamento` e `sdr_nome` em `public.fichas` e no final de `public.vw_fichas_operacao` (preservando a ordem das 54 colunas existentes e mantendo `security_invoker = true`).
+  - Snapshot após carga: **`12.530` fichas** (`2.418` com `vendedor_nome` = `Lead Base`, `10.112` sem `vendedor_nome` = `Lead Novo`, `2.048` com `sdr_nome`, `2.391` com `vendedor_departamento`: `Sucesso do Cliente: 2.159`, `Comercial: 152`, `Merchandinsing: 62`, `Marketing: 18`, `(vazio): 10.139`).
+- **n8n (1º e 2º nós atualizados e executados):**
+  - `updated_at_origem` considera SGA, cashback ERP, vendedor e SDR.
+  - No upsert, `vendedor_departamento` só é sobrescrito quando `dp.vendedor_nome IS NOT NULL`, evitando misturar departamento antigo com vendedor novo.
+- **Frontend (`frontend-react`):**
+  - `src/services/api.js`: `COLS_VW_FICHAS_OPERACAO` inclui `'vendedor_nome'`, `'vendedor_departamento'` e `'sdr_nome'`.
+  - `src/pages/Companies.jsx`: calcula `isLeadBase`, `vendedorNome`, `sdrNome` e `vendedorDepartamento` no agrupamento por empresa; busca inclui vendedor, SDR, `"lead base"` e `"lead novo"`; chips `Lead Base` e `Lead Novo`; badge na empresa e linha exibindo Vendedor (Departamento) e SDR quando preenchidos.
+  - `src/pages/CompanyDetail.jsx`: consome `/clientes?turmaId=...`; card **Responsáveis Atribuídos** exibe classificação (`Lead Base` / `Lead Novo`), `Vendedor (Closer)` com departamento e `SDR` com dados reais.
+
+## 5. Schema Relevante & Débitos Técnicos Abertos
+- **Volume de dados de referência (2026-12-18):**
   - Turma **`1491`** (`AE #86`): **`653` fichas** e **`35` propostas**.
   - Turma **`3715973`** (`T-TESTE`): **`22` fichas** e **`10` propostas**.
   - `public.mesas`: **`20` mesas globais (`numero < 1000`)** — nenhuma nas faixas `1491xxx` ou `3715973xxx` (por isso ocupação aparece `0 / 0` nessas turmas até criação de mesas).
 - **Mesas por turma:** `public.mesas` não possui coluna `turma_id`; o frontend usa `baseTurma = turmaId * 1000` em `api.js`. A coluna `public.mesas.numero` foi alterada de `integer` (`int4`) para **`bigint` (`int8`)** para suportar turmas com `id > 2.147.483` (ex.: `3715973` `T-TESTE`, `3705045`, `3716754`, `3716785`). `fichas.mesa_alocada` permanece `integer` (`int4`) e deve receber apenas o número visual (`1..999`).
-- **Pendências imediatas (Prioridade):**
-  1. **Patch de autenticação (`session.js`, `App.jsx`, `Login.jsx`):** aplicar, buildar e subir para `origin/main`; em seguida testar **Sair → Entrar com Google Corporativo**, confirmar criação de `sb-*-auth-token` e carregamento dos dados nas telas.
-  2. **Funções PostgreSQL no Supabase (confirmar execução):**
+- **Pendências prioritárias:**
+  1. **Deploy e validação pós-push (2026-12-23):** confirmar build verde no Cloudflare Workers Builds após o push de Vendedor/SDR + `Lead Base`/`Lead Novo`, validar a tela de **Empresas** / **Detalhes da Empresa** e testar **Sair → Entrar com Google Corporativo** (criação de `sb-*-auth-token` com o fix `4a151f8`).
+  2. **Checklist de deploy (9/11 marcados):** confirmar/marcar **Redirect URLs `*.workers.dev`** no Supabase Auth (`https://giants-flow.acelerador.workers.dev/**`) e atualizar **`CORS_ORIGIN`** no Render (`giants-flow-api`, sem barra final, se o backend Node ainda estiver ativo).
+  3. **n8n:** se o backfill usou `DATE '2000-01-01'`, confirmar que `corte_incremental` voltou para `NOW() - INTERVAL '30 days'`.
+  4. **Funções PostgreSQL no Supabase (confirmar execução):**
      - `public.fn_registrar_auditoria`: migrar de `current_setting('app.*')` para `fn_app_user_id()` / `fn_app_user_role()`.
      - `public.fn_bloquear_mutacao_turma_encerrada`: trocar `current_user` por `session_user` (em `SECURITY DEFINER`, `current_user` assume o owner e pode liberar bypass), substituir `public.meu_papel()` por `public.fn_app_user_role()` e corrigir encoding (`Opera??o` / `est?`).
-  3. **Segurança RLS complementar:** conferir `roles` de `sync_health_status` (`SELECT/ALL | true`) e planejar RLS (`authenticated`) em `auditoria_eventos`, `turmas` e `mesas`.
-  4. **Confirmar status no Git/Cloudflare:** verificar commit da compactação de `Alertas & Feed Ao Vivo` (`Home.jsx` / `.v-obsidian-scroll` em `index.css`) e status de `AdminCohorts.jsx` (`totaisAbas` + sobras Eduzz).
+  5. **Segurança RLS complementar:** conferir `roles` de `sync_health_status` (`SELECT/ALL | true`) e planejar RLS (`authenticated`) em `auditoria_eventos`, `turmas` e `mesas`.
 - **Outras pendências de infra/UI:**
   - Confirmar no Supabase Dashboard: execução do Bloco B (`fn_sync_evento_externo_para_ficha()` e `public.eventos_externos_participantes`), exclusão de `public.eduzz_oauth_tokens`, remoção das 3 Edge Functions deployadas da Eduzz e da secret `EDUZZ_API_TOKEN`.
-  - Checklist de deploy (9/11 marcados): confirmar/marcar **Redirect URLs `*.workers.dev`** no Supabase Auth e atualizar **`CORS_ORIGIN`** no Render (se o backend Node ainda estiver ativo).
+  - Atualizar caminho local em `scripts/push-deploy.ps1` (atualmente `Desktop\sistema-eventos`).
+  - Revisar `npm audit` futuramente (sem `--force` às cegas) e avaliar code-splitting do pacote `xlsx`.
   - Validar criação/exclusão de mesa na turma `3715973` (`fn_mesas_after_delete`).
   - Próximas migrações visuais **VÉRTICE.** e polimento: `Companies.jsx`, `Approvals.jsx`, `WarRoom.jsx`, `Lunch.jsx`, limpeza das abas legadas `EVENTOS` / `ENTRADA` em `AdminCohorts.jsx` e correção do typo `"Níveis de Açõesso"` em `AdminUsers.jsx`.
+  - Evolução futura: usar `vendedor_departamento` para distribuição automática de `Lead Novo` entre vendedores do `Comercial`.
   - Débito estrutural futuro: adicionar `turma_id` em `public.mesas` para aposentar `turmaId * 1000` e revisar `mesaNumero` em `/entrevistas/auto-distribuir`.
 
-## 5. Histórico de Evolução
+## 6. Histórico de Evolução
 - **[2026-12-10] Migração Supabase:** Schema recriado do zero no projeto `zipqekimxdgxxmccewlg` via Session Pooler IPv4; serviços Docker `app_sistema` e `frontend` unificados na fonte única.
 - **[2026-12-10 17:43] Supabase Ativo e Containers Validados:** Dump importado via Session Pooler (`aws-0-sa-east-1.pooler.supabase.com`), Realtime habilitado e reload silencioso nas 9 telas operacionais.
 - **[2026-12-10 17:43] Limpeza de Eventos Externos no Supabase:** Tabela `public.eventos_externos_participantes` truncada (~36 MB liberados), mantendo a estrutura naquele momento.
@@ -63,6 +93,7 @@
 - **[2026-12-15] Deploy Cloudflare Workers & Ajustes Supabase:** Frontend publicado em `https://giants-flow.acelerador.workers.dev` via Workers Builds; adicionadas colunas `tipo_evento` (`DEFAULT 'INTERNO'`) e `origem_externa` em `public.turmas` (destravando `get_turmas_resumo`); habilitada policy `usuarios_select_authenticated` e perfil `ADMIN` em `public.usuarios`.
 - **[2026-12-15] Correção do Callback OAuth no Modal:** Adicionada rota `/auth/callback` e detecção cross-origin via `giants_oauth_popup_ts` em `App.jsx` e `Login.jsx` para fechar o popup após o login sem duplicar a aplicação (`f957ae1`).
 - **[2026-12-18] Base VÉRTICE. e Cockpit Home:** Shell e base visual (`1bffbc5`), tokens `#E9E6DD` / `#2C2C29` e normalização em `polish.css` (`8add0c2`), `Home.jsx` em Split Workspace com correção de `useRealtimeListener` fora de `.map()` (`834587a`) e migração de `NotificationBell.jsx` (`5220f55`, `e1170d5`).
-- **[2026-12-18] Remoção definitiva Eduzz:** Removidas Edge Functions `eduzz-blinket-webhook`, `listar-eventos-eduzz` e `sync-eduzz-evento`, rotas `/eduzz/*` e `/sincronizar-eduzz`, modal/CSV em `AdminCohorts.jsx` e `EDUZZ_EXTERNO` em `importador-base.js` (`7678273`).
-- **[2026-12-18] Mesas bigint (`int8`) e Split Workspace:** `public.mesas.numero` ampliada para `bigint`; commit `3cc091a` removeu `delete().lt('numero', 1000)` em `POST /mesas/zerar` e blindou `PATCH` de mesas contra overflow; commit `f7d8258` corrigiu `GET /clientes` (`params.get('turmaId') || params.get('turma_id')`), migrou `.v-split` para CSS Grid, criou `.v-quick-grid` (1/2/3/4 colunas) em `index.css`/`Home.jsx` e trocou `100vw` por `100%` em `App.jsx`. Ajuste de `flex: '1 0 auto'` / `overflow-x: clip` corrigiu o corte do fundo `#141413` na rolagem. Commit `77234c5` atualizou a versão anterior deste contexto.
-- **[2026-12-18] RLS via JWT + Diagnóstico de Sessão Fantasma:** Criadas `public.fn_app_user_role()` e `public.fn_app_user_id()` (`SECURITY DEFINER`) e atualizadas as 22 policies nas 8 tabelas protegidas para aceitar JWT do Supabase Auth (com fallback para `app.*`). Confirmado em DevTools que as telas vazias vinham da ausência de `sb-*-auth-token` com `sessao_operador` expirado (requisições saindo como `anon`). Patch de `session.js`/`App.jsx`/`Login.jsx` pronto para aplicação.
+- **[2026-12-18] Remoção definitiva Eduzz:** Removidas Edge Functions `eduzz-blinket-webhook`, `listar-eventos-eduzz` e `sync-eduzz-evento`, rotas `/eduzz/*` e `/sincronizar-eduzz`, modal/CSV em `AdminCohorts.jsx` e `EDUZZ_EXTERNO` em `importador-base.js` (`7678273`, `6009661`).
+- **[2026-12-18] Mesas bigint (`int8`) e Split Workspace:** `public.mesas.numero` ampliada para `bigint`; commit `3cc091a` removeu `delete().lt('numero', 1000)` em `POST /mesas/zerar` e blindou `PATCH` de mesas contra overflow; commit `f7d8258` corrigiu `GET /clientes` (`params.get('turmaId') || params.get('turma_id')`), migrou `.v-split` para CSS Grid, criou `.v-quick-grid` (1/2/3/4 colunas) em `index.css`/`Home.jsx` e trocou `100vw` por `100%` em `App.jsx`. Ajustes de rolagem/altura do feed ao vivo (`3c712d3`, `994a978`). Commit `77234c5` atualizou a versão anterior deste contexto.
+- **[2026-12-18 a 2026-12-21] RLS via JWT e Fix de Sessão Fantasma:** Criadas `public.fn_app_user_role()` e `public.fn_app_user_id()` (`SECURITY DEFINER`) e atualizadas as 22 policies nas 8 tabelas protegidas para aceitar JWT do Supabase Auth (com fallback para `app.*`). Fix de validação de sessão Supabase commitado no `origin/main` em `4a151f8`; contexto atualizado em `becab09`.
+- **[2026-12-23] Vendedor, SDR e `Lead Base` / `Lead Novo`:** Adicionadas `vendedor_nome`, `vendedor_departamento` e `sdr_nome` em `public.fichas` e `public.vw_fichas_operacao`; `telefone`/`email` migrados para `silver."Silver_SGA_Pessoas"` e `cpf` removido da carga n8n; snapshot validado com `12.530` fichas (`2.418` `Lead Base` / `10.112` `Lead Novo`). Patches reaplicados sobre `origin/main` (`becab09`) em `api.js`, `Companies.jsx` e `CompanyDetail.jsx`, preservando o `package-lock.json` oficial (`xlsx` + `wrangler`) e consolidando este contexto.

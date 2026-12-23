@@ -94,7 +94,8 @@ const COLS_VW_FICHAS_OPERACAO = [
   'aprovacao_comercial_status', 'aprovacao_comercial_por', 'aprovacao_comercial_por_nome',
   'aprovacao_comercial_em', 'aprovacao_comercial_parecer', 'motivos_alcada_json',
   'momento_aplicacao', 'captador_id', 'created_at', 'updated_at',
-  'dados_proposta_leve', 'tem_comprovante'
+  'dados_proposta_leve', 'tem_comprovante',
+  'vendedor_nome', 'vendedor_departamento', 'sdr_nome'
 ].join(', ');
 
 let _cacheUsuariosAtivos = { ts: 0, promise: null, data: null };

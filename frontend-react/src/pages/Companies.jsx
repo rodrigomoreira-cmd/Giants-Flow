@@ -302,9 +302,27 @@ export default function Companies() {
           !isDevolvidoAjuste &&
           alocadosMesa.length > 0;
 
+        const vendedoresDistintos = Array.from(
+          new Set(g.todosMembros.map((m) => String(m.vendedor_nome || '').trim()).filter(Boolean))
+        );
+        const sdrsDistintos = Array.from(
+          new Set(g.todosMembros.map((m) => String(m.sdr_nome || '').trim()).filter(Boolean))
+        );
+        const departamentosVendedor = Array.from(
+          new Set(g.todosMembros.map((m) => String(m.vendedor_departamento || '').trim()).filter(Boolean))
+        );
+        const isLeadBase = vendedoresDistintos.length > 0;
+        const vendedorNome = vendedoresDistintos.join(', ');
+        const sdrNome = sdrsDistintos.join(', ');
+        const vendedorDepartamento = departamentosVendedor.join(', ');
+
         return {
           ...g,
           idPrincipal: titular.id,
+          isLeadBase,
+          vendedorNome,
+          sdrNome,
+          vendedorDepartamento,
           titular,
           sociosNaoGiants,
           sociosGiants,
@@ -342,7 +360,10 @@ export default function Companies() {
       g.empresa.toLowerCase().includes(termo) ||
       String(g.cnpj || '').toLowerCase().includes(termo) ||
       String(g.idPrincipal).includes(termo) ||
-      g.todosMembros.some((m) => m.nomeExibicao.toLowerCase().includes(termo));
+      g.todosMembros.some((m) => m.nomeExibicao.toLowerCase().includes(termo)) ||
+      g.vendedorNome.toLowerCase().includes(termo) ||
+      g.sdrNome.toLowerCase().includes(termo) ||
+      (g.isLeadBase ? 'lead base' : 'lead novo').includes(termo);
 
     if (!matchTermo) return false;
 
@@ -357,6 +378,8 @@ export default function Companies() {
     if (filtroAlmoco === 'giants') return g.apenasGiants || g.sociosGiants.length > 0;
     if (filtroAlmoco === 'cortesia') return g.algumCortesia;
     if (filtroAlmoco === 'sem_almoco') return g.algumSemAlmoco;
+    if (filtroAlmoco === 'lead_base') return g.isLeadBase;
+    if (filtroAlmoco === 'lead_novo') return !g.isLeadBase;
     return true;
   });
 
@@ -371,6 +394,8 @@ export default function Companies() {
   const totalGiants = gruposEmpresas.filter((g) => g.apenasGiants || g.sociosGiants.length > 0).length;
   const totalCortesia = gruposEmpresas.filter((g) => g.algumCortesia).length;
   const totalSemAlmoco = gruposEmpresas.filter((g) => g.algumSemAlmoco).length;
+  const totalLeadBase = gruposEmpresas.filter((g) => g.isLeadBase).length;
+  const totalLeadNovo = gruposEmpresas.filter((g) => !g.isLeadBase).length;
 
   const totalPaginas = Math.ceil(empresasFiltradas.length / itensPorPagina) || 1;
   const indiceInicial = (pagina - 1) * itensPorPagina;
@@ -770,7 +795,7 @@ export default function Companies() {
             type="text"
             value={busca}
             onChange={(e) => { setBusca(e.target.value); setPagina(1); }}
-            placeholder="Pesquisar por Razão Social, Nome do Sócio, CNPJ ou ID..."
+            placeholder="Pesquisar por Razão Social, Sócio, Vendedor, CNPJ ou ID..."
             style={{ width: '100%', border: 'none', outline: 'none', fontSize: '0.9rem', color: '#1e293b' }}
           />
           {busca && (
@@ -789,7 +814,9 @@ export default function Companies() {
             { id: 'pagos', label: `Almoço Pago (${totalPagos})` },
             { id: 'cortesia', label: `Cortesia (${totalCortesia})` },
             { id: 'sem_almoco', label: `Sem Almoço (${totalSemAlmoco})` },
-            { id: 'giants', label: `Com GIANTS (${totalGiants})` }
+            { id: 'giants', label: `Com GIANTS (${totalGiants})` },
+            { id: 'lead_base', label: `Lead Base (${totalLeadBase})` },
+            { id: 'lead_novo', label: `Lead Novo (${totalLeadNovo})` }
           ].map((chip) => {
             const ativo = filtroAlmoco === chip.id;
             return (
@@ -941,6 +968,58 @@ export default function Companies() {
                             {g.sociosGiants.length} GIANTS
                           </span>
                         )}
+
+                        {g.isLeadBase ? (
+                          <span
+                            title={g.vendedorDepartamento ? `Departamento: ${g.vendedorDepartamento}` : 'Empresa com vendedor identificado no ERP'}
+                            style={{
+                              fontSize: '0.72rem',
+                              fontWeight: '800',
+                              background: '#e0e7ff',
+                              color: '#3730a3',
+                              border: '1px solid #a5b4fc',
+                              padding: '0.15rem 0.55rem',
+                              borderRadius: '999px'
+                            }}
+                          >
+                            Lead Base
+                          </span>
+                        ) : (
+                          <span
+                            title="Empresa sem vendedor identificado no ERP"
+                            style={{
+                              fontSize: '0.72rem',
+                              fontWeight: '800',
+                              background: '#f1f5f9',
+                              color: '#475569',
+                              border: '1px solid #cbd5e1',
+                              padding: '0.15rem 0.55rem',
+                              borderRadius: '999px'
+                            }}
+                          >
+                            Lead Novo
+                          </span>
+                        )}
+                      </div>
+
+                      <div style={{ fontSize: '0.78rem', color: '#475569', marginTop: '0.22rem', display: 'flex', flexWrap: 'wrap', gap: '0.35rem 0.75rem', alignItems: 'center' }}>
+                        <span>
+                          <strong>Vendedor:</strong>{' '}
+                          {g.isLeadBase ? (
+                            <span style={{ color: '#0f172a', fontWeight: '600' }}>{g.vendedorNome}</span>
+                          ) : (
+                            <span style={{ color: '#94a3b8' }}>Sem vendedor</span>
+                          )}
+                          {g.vendedorDepartamento ? (
+                            <span style={{ color: '#64748b', fontSize: '0.73rem' }}> ({g.vendedorDepartamento})</span>
+                          ) : null}
+                        </span>
+                        {g.sdrNome ? (
+                          <span>
+                            <strong>SDR:</strong>{' '}
+                            <span style={{ color: '#334155', fontWeight: '600' }}>{g.sdrNome}</span>
+                          </span>
+                        ) : null}
                       </div>
 
                       <div style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '0.22rem' }}>
