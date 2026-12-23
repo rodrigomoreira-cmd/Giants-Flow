@@ -194,6 +194,8 @@ export default function Lunch() {
     }
   }, [turmaSelecionada]);
 
+  useRealtimeListener(['mesas', 'fichas'], () => carregarDados(true));
+
   // Mapeamento de assentos já ocupados
   const idsSentados = useMemo(() => {
     const set = new Set();
@@ -2118,7 +2120,6 @@ export default function Lunch() {
                     .map((m) => `Mesa ${m.numero}`);
 
                 
-  useRealtimeListener(['mesas', 'fichas'], () => carregarDados(true));
   return (
                     <div
                       key={ent.id}

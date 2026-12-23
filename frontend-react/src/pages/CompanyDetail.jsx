@@ -63,6 +63,8 @@ export default function CompanyDetail() {
     carregarEmpresa();
   }, [id]);
 
+  useRealtimeListener(['fichas', 'propostas'], () => carregarEmpresa(true));
+
     const salvarCashback = async () => {
     try {
       setSalvandoCashback(true);
@@ -107,7 +109,6 @@ export default function CompanyDetail() {
   }
 
 
-  useRealtimeListener(['fichas', 'propostas'], () => carregarEmpresa(true));
   return (
     <div style={{ padding: '2rem', width: '100%', boxSizing: 'border-box' }}>
       {/* Cabeçalho */}

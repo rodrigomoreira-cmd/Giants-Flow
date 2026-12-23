@@ -154,6 +154,8 @@ export default function Approvals() {
     carregarAprovacoes();
   }, [turmaSelecionada]);
 
+  useRealtimeListener(['propostas', 'fichas'], () => carregarAprovacoes(true));
+
   const abrirModalAnalise = (prop) => {
     const temRestricaoPrev =
       String(prop.analise_credito_status || prop.af_decisao_financeiro || '').toUpperCase() === 'NEGADO' ||
@@ -1271,7 +1273,6 @@ export default function Approvals() {
                           !['sem_restricao', 'score_alto_sem_restricao'].includes(statusSerasaCodigo) ||
                           Boolean(String(condicaoEspecial || '').trim());
                       
-  useRealtimeListener(['propostas', 'fichas'], () => carregarAprovacoes(true));
   return (
                           <div style={{ display: 'grid', gridTemplateColumns: mostrarGarantia ? 'repeat(auto-fit, minmax(240px, 1fr))' : '1fr', gap: '0.85rem' }}>
                             {mostrarGarantia && (

@@ -206,6 +206,8 @@ export default function WarRoom() {
     return () => clearInterval(interval);
   }, [autoRefresh, carregarResumo]);
 
+  useRealtimeListener(['fichas', 'propostas', 'mesas', 'turmas'], () => carregarResumo(true));
+
   const abrirPanoramaPdf = () => {
     const pan = dados?.panoramaExecutivo || {};
     const nomeSalvo = turmaAtual?.nome || localStorage.getItem('turma_ativa_nome') || '';
@@ -1153,7 +1155,6 @@ export default function WarRoom() {
         const compVal = pan.competencia ?? (kpis.competencia || 0);
 
       
-  useRealtimeListener(['fichas', 'propostas', 'mesas', 'turmas'], () => carregarResumo(true));
   return (
           <div
             onClick={() => setModalPanoramaPdf(false)}

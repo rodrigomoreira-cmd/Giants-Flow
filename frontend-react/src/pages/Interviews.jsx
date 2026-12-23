@@ -207,6 +207,8 @@ export default function Interviews() {
     carregarSessoes();
   }, [turmaSelecionada]);
 
+  useRealtimeListener(['fichas', 'mesas', 'propostas'], () => carregarSessoes(true));
+
   const abrirModalReabertura = (s) => {
     setMotivoReabrir('');
     setModalReabrirEmpresa(s);
@@ -432,7 +434,6 @@ export default function Interviews() {
                 const outrosSocios = (s.todosSociosTurma.length > 0 ? s.todosSociosTurma : s.sociosMesa)
                   .filter((soc) => String(soc.id) !== String(s.id));
               
-  useRealtimeListener(['fichas', 'mesas', 'propostas'], () => carregarSessoes(true));
   return (
                   <tr key={s.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                     <td style={{ padding: '1rem' }}>

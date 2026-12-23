@@ -76,6 +76,8 @@ export default function CashbackCompanies() {
     }
   }, [turmaSelecionada, carregarDados]);
 
+  useRealtimeListener(['fichas', 'propostas'], () => carregarDados(true));
+
   const empresasCashback = useMemo(() => {
     const propPorChave = new Map();
     for (const p of propostas) {
@@ -582,7 +584,6 @@ export default function CashbackCompanies() {
                         ? `${itens.length} produtos elegíveis`
                         : itens[0];
                     
-  useRealtimeListener(['fichas', 'propostas'], () => carregarDados(true));
   return (
                         <button
                           type="button"

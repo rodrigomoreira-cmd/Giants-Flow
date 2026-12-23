@@ -121,6 +121,8 @@ export default function Companies() {
     }
   }, [turmaSelecionada]);
 
+  useRealtimeListener(['fichas', 'propostas', 'turmas'], () => carregarDados(true));
+
   // Agrupa todos os participantes em 1 linha única por Empresa (CNPJ)
   const gruposEmpresas = useMemo(() => {
     const mapa = new Map();
@@ -1544,7 +1546,6 @@ export default function Companies() {
                     {grupoAlvo.sociosNaoGiants.map((socio) => {
                       const marcado = sociosSelecionadosAlmoco.includes(socio.id);
                     
-  useRealtimeListener(['fichas', 'propostas', 'turmas'], () => carregarDados(true));
   return (
                         <label
                           key={socio.id}

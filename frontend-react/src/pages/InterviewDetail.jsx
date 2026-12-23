@@ -80,6 +80,8 @@ export default function InterviewDetail() {
     carregarDados();
   }, [id]);
 
+  useRealtimeListener(['fichas', 'mesas', 'propostas'], () => carregarDados(true));
+
   const registrarDecisaoAprovacao = async (decisao) => {
     try {
       await api.post('/entrevistas/resultado', {
@@ -143,7 +145,6 @@ export default function InterviewDetail() {
   const concluida = ficha?.entrada_confirmada || ficha?.etapa === 'CONCLUIDA';
 
 
-  useRealtimeListener(['fichas', 'mesas', 'propostas'], () => carregarDados(true));
   return (
     <div style={{ padding: '2rem', width: '100%', boxSizing: 'border-box' }}>
       {/* Cabeçalho */}
