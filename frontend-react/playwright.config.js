@@ -26,7 +26,7 @@ export default defineConfig({
       ? [
           {
             name: 'autenticado',
-            testMatch: /fluxos-autenticados\.spec\.js/,
+            testMatch: /(fluxos-autenticados|acoes-avancadas)\.spec\.js/,
             use: {
               ...devices['Desktop Chrome'],
               viewport: { width: 1440, height: 900 },
