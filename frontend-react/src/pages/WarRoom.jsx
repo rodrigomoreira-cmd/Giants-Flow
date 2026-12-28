@@ -1,5 +1,6 @@
 import { useRealtimeListener } from '../hooks/useRealtimeListener';
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { exportarConsolidadoFinanceiro } from '../utils/exportarFinanceiro';
 
 const tocarSomNovaVenda = () => {
   try {
@@ -83,7 +84,7 @@ export default function WarRoom() {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
   const [autoRefresh, setAutoRefresh] = useState(true);
-  const [exportandoCsv, setExportandoCsv] = useState(false);
+  const [exportandoFormato, setExportandoFormato] = useState(null);
 
   const [modalPanoramaPdf, setModalPanoramaPdf] = useState(false);
   const [tituloPanoramaCustom, setTituloPanoramaCustom] = useState('');
@@ -220,44 +221,23 @@ export default function WarRoom() {
     setModalPanoramaPdf(true);
   };
 
-  const baixarPlanilhaCsv = async () => {
+  const baixarPlanilha = async (formato = 'xlsx') => {
     try {
-      setExportandoCsv(true);
-      const token =
-        localStorage.getItem('token') ||
-        localStorage.getItem('auth_token') ||
-        (() => {
-          try {
-            const s = JSON.parse(localStorage.getItem('sessao_operador') || 'null');
-            return s?.token || '';
-          } catch (_) {
-            return '';
-          }
-        })();
-
-      const baseUrl = import.meta.env.VITE_API_URL || '/api';
-      const response = await fetch(`${baseUrl}/financeiro/exportar-csv?turmaId=${turmaId}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      setExportandoFormato(formato);
+      const { totalRegistros } = await exportarConsolidadoFinanceiro({
+        turmaId,
+        formato,
+        nomeArquivoBase: 'fechamento-financeiro'
       });
-
-      if (!response.ok) {
-        throw new Error('Falha ao gerar arquivo CSV no servidor.');
+      if (totalRegistros === 0) {
+        alertaSistema('Nenhum registro encontrado na turma ativa para exportar.');
+        return;
       }
-
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `fechamento-financeiro-turma-${turmaId}.csv`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
       carregarResumo(true);
     } catch (err) {
       alertaSistema(err.message || 'Erro ao exportar planilha.');
     } finally {
-      setExportandoCsv(false);
+      setExportandoFormato(null);
     }
   };
 
@@ -783,24 +763,48 @@ export default function WarRoom() {
 
           <button
             type="button"
-            disabled={exportandoCsv}
-            onClick={baixarPlanilhaCsv}
+            disabled={Boolean(exportandoFormato)}
+            onClick={() => baixarPlanilha('xlsx')}
             style={{
               background: '#059669',
               color: '#ffffff',
               border: 'none',
-              padding: '0.58rem 1.1rem',
+              padding: '0.58rem 1.05rem',
               borderRadius: '8px',
               fontWeight: '800',
               fontSize: '0.82rem',
-              cursor: exportandoCsv ? 'not-allowed' : 'pointer',
+              cursor: exportandoFormato ? 'not-allowed' : 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '0.4rem'
+              gap: '0.4rem',
+              opacity: exportandoFormato ? 0.7 : 1
+            }}
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: '1.05rem' }}>table_view</span>
+            {exportandoFormato === 'xlsx' ? 'Gerando Excel...' : 'Exportar Excel (.xlsx)'}
+          </button>
+
+          <button
+            type="button"
+            disabled={Boolean(exportandoFormato)}
+            onClick={() => baixarPlanilha('csv')}
+            style={{
+              background: '#0f172a',
+              color: '#ffffff',
+              border: 'none',
+              padding: '0.58rem 0.95rem',
+              borderRadius: '8px',
+              fontWeight: '800',
+              fontSize: '0.82rem',
+              cursor: exportandoFormato ? 'not-allowed' : 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+              opacity: exportandoFormato ? 0.7 : 1
             }}
           >
             <span className="material-symbols-outlined" style={{ fontSize: '1.05rem' }}>download</span>
-            {exportandoCsv ? 'Gerando Excel/CSV...' : 'Exportar Consolidado (Excel/CSV)'}
+            {exportandoFormato === 'csv' ? 'Gerando CSV...' : 'Exportar CSV'}
           </button>
         </div>
       </div>

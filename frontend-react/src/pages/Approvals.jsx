@@ -3,6 +3,7 @@ import { toastSistema } from '../context/ModalContext';
 ﻿import { useState, useEffect } from 'react';
 import { api } from '../services/api';
 import { useTurma } from '../context/TurmaContext';
+import { exportarConsolidadoFinanceiro } from '../utils/exportarFinanceiro';
 
 const fmtBRL = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -127,6 +128,7 @@ export default function Approvals() {
   const [devolvendo, setDevolvendo] = useState(false);
   const [comprovanteModal, setComprovanteModal] = useState(null);
   const [carregandoComprovante, setCarregandoComprovante] = useState(false);
+  const [exportandoFormato, setExportandoFormato] = useState(null);
 
   const carregarAprovacoes = async (silencioso = false) => {
     try {
@@ -502,6 +504,25 @@ export default function Approvals() {
     );
   };
 
+  const handleExportarFinanceiro = async (formato) => {
+    try {
+      setExportandoFormato(formato);
+      const tId = turmaSelecionada || localStorage.getItem('turma_ativa_id') || '1491';
+      const { totalRegistros } = await exportarConsolidadoFinanceiro({
+        turmaId: tId,
+        formato,
+        nomeArquivoBase: 'fechamento-financeiro'
+      });
+      if (totalRegistros === 0) {
+        toastSistema('Nenhum registro encontrado na turma ativa para exportar.', 'aviso');
+      }
+    } catch (err) {
+      toastSistema(`Erro ao exportar planilha: ${err.message || 'falha inesperada'}`, 'erro');
+    } finally {
+      setExportandoFormato(null);
+    }
+  };
+
   return (
     <div style={{ padding: '2rem', width: '100%', boxSizing: 'border-box' }}>
       {/* Cabeçalho */}
@@ -531,26 +552,52 @@ export default function Approvals() {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.65rem' }}>
-          <a
-            href={`${import.meta.env.VITE_API_URL || '/api'}/financeiro/exportar-csv?turmaId=${turmaSelecionada || localStorage.getItem('turma_ativa_id') || '1491'}`}
-            target="_blank"
-            rel="noreferrer"
-            style={{
-              background: '#059669',
-              color: '#ffffff',
-              padding: '0.5rem 0.95rem',
-              borderRadius: '8px',
-              fontWeight: '800',
-              fontSize: '0.8rem',
-              textDecoration: 'none',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.4rem'
-            }}
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: '1.05rem' }}>download</span>
-            Exportar Planilha (Excel/CSV)
-          </a>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            <button
+              type="button"
+              disabled={Boolean(exportandoFormato)}
+              onClick={() => handleExportarFinanceiro('xlsx')}
+              style={{
+                background: '#059669',
+                color: '#ffffff',
+                border: 'none',
+                padding: '0.5rem 0.95rem',
+                borderRadius: '8px',
+                fontWeight: '800',
+                fontSize: '0.8rem',
+                cursor: exportandoFormato ? 'wait' : 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+                opacity: exportandoFormato ? 0.7 : 1
+              }}
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: '1.05rem' }}>table_view</span>
+              {exportandoFormato === 'xlsx' ? 'Gerando Excel...' : 'Exportar Excel (.xlsx)'}
+            </button>
+            <button
+              type="button"
+              disabled={Boolean(exportandoFormato)}
+              onClick={() => handleExportarFinanceiro('csv')}
+              style={{
+                background: '#0f172a',
+                color: '#ffffff',
+                border: 'none',
+                padding: '0.5rem 0.9rem',
+                borderRadius: '8px',
+                fontWeight: '800',
+                fontSize: '0.8rem',
+                cursor: exportandoFormato ? 'wait' : 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+                opacity: exportandoFormato ? 0.7 : 1
+              }}
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: '1.05rem' }}>download</span>
+              {exportandoFormato === 'csv' ? 'Gerando CSV...' : 'Exportar CSV'}
+            </button>
+          </div>
 
           <div style={{ display: 'flex', gap: '0.35rem', background: '#f1f5f9', padding: '0.3rem', borderRadius: '10px', flexWrap: 'wrap' }}>
             {[
