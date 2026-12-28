@@ -864,7 +864,7 @@ export default function CashbackCompanies() {
                     )}
                     {e.cvCartao && (
                       <div style={{ fontSize: '0.7rem', color: '#64748b', marginTop: '0.2rem', fontFamily: 'monospace' }}>
-                        CV: {e.cvCartao}
+                        <span title={String(e.cvCartao || '')} style={{ display: 'inline-block', maxWidth: '280px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'bottom' }}>{String(e.cvCartao || '').replace(/^\s*CV:\s*/i, '')}</span>
                       </div>
                     )}
                   </td>

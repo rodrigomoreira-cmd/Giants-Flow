@@ -228,3 +228,27 @@ table td button {
   text-overflow: ellipsis;
 }
 /* GIANTS_COMPANIES_POLISH_END */
+
+/* GIANTS_CASHBACK_POLISH_START */
+/* 13. Polimento da tabela de Cashback Empresas */
+table td {
+  vertical-align: middle;
+}
+/* GIANTS_CASHBACK_POLISH_END */
+
+/* GIANTS_ADMIN_POLISH_START */
+/* 14. Polimento de telas administrativas em monitores ultrawide */
+main > div {
+  max-width: 1520px;
+  margin-left: auto;
+  margin-right: auto;
+}
+/* GIANTS_ADMIN_POLISH_END */
+
+/* GIANTS_RULES_POLISH_START */
+/* 15. Polimento de Regras Comerciais (alinhamento numerico em inputs) */
+table td input[type="number"] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+/* GIANTS_RULES_POLISH_END */

@@ -242,7 +242,7 @@ export default function AdminUsers() {
                     <select
                       value={u.papel}
                       onChange={(e) => alterarPapelRapido(u, e.target.value)}
-                      style={{
+                      style={{ minWidth: '145px',
                         padding: '0.35rem 0.65rem',
                         borderRadius: '6px',
                         border: '1px solid #cbd5e1',
@@ -376,7 +376,7 @@ export default function AdminUsers() {
                 <select
                   value={form.papel}
                   onChange={(e) => setForm({ ...form, papel: e.target.value })}
-                  style={{ width: '100%', padding: '0.6rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem', background: '#fff', boxSizing: 'border-box' }}
+                  style={{ minWidth: '145px', width: '100%', padding: '0.6rem', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '0.9rem', background: '#fff', boxSizing: 'border-box' }}
                 >
                   {papeisDisponiveis.map(p => (
                     <option key={p.valor} value={p.valor}>{p.rotulo}</option>
@@ -422,7 +422,7 @@ export default function AdminUsers() {
                   disabled={salvando}
                   style={{ background: '#ff5722', color: '#fff', border: 'none', padding: '0.55rem 1.25rem', borderRadius: '8px', fontWeight: '700', cursor: 'pointer', fontSize: '0.85rem' }}
                 >
-                  {salvando ? 'Salvando...' : editandoId ? 'Atualizar Dados' : 'Criar Operaçãor'}
+                  {salvando ? 'Salvando...' : editandoId ? 'Atualizar Dados' : 'Criar Operador'}
                 </button>
               </div>
             </form>

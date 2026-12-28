@@ -668,7 +668,7 @@ export default function AdminCohorts() {
           Nenhuma turma encontrada para o filtro selecionado.
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(380px, 1fr))', gap: '1.25rem' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))', gap: '1.25rem' }}>
           {turmasFiltradas.map((t) => {
             const isOperacionalAtual = String(t.id) === turmaOperacionalId;
             const statusKey = t.status_evento || (t.ativa ? 'AO_VIVO' : 'ENCERRADA');

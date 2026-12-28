@@ -275,11 +275,11 @@ export default function AuditLogs() {
                           </span>
                         </td>
                         <td style={{ padding: '0.8rem 1rem', fontFamily: 'monospace', fontWeight: '700', color: '#1e293b' }}>
-                          {log.tabela}
+                          {log.tabela || log.table_name || '-'}
                         </td>
-                        <td style={{ padding: '0.8rem 1rem' }}>{badgeOperacao(log.operacao)}</td>
+                        <td style={{ padding: '0.8rem 1rem' }}>{badgeOperacao(log.operacao || log.acao || log.action || log.operation)}</td>
                         <td style={{ padding: '0.8rem 1rem', fontFamily: 'monospace', color: '#475569' }}>
-                          #{log.registro_id || '-'}
+                          #{log.registro_id || log.record_id || log.entity_id || '-'}
                         </td>
                         <td style={{ padding: '0.8rem 1rem', maxWidth: '320px' }}>
                           {log.operacao === 'UPDATE' ? (

@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { api } from '../services/api';
 import { alertaSistema, confirmarSistema } from '../context/ModalContext';
 
@@ -215,7 +215,7 @@ export default function AdminRules() {
                             <button
                               onClick={() => salvarProduto(prod)}
                               disabled={salvandoProdutoId === prod.id}
-                              style={{
+                              style={{ minWidth: '86px', whiteSpace: 'nowrap',
                                 background: '#0f172a',
                                 color: '#fff',
                                 border: 'none',
@@ -308,7 +308,7 @@ export default function AdminRules() {
                     <button
                       onClick={() => salvarRegra(r)}
                       disabled={salvandoId === r.id}
-                      style={{
+                      style={{ minWidth: '86px', whiteSpace: 'nowrap',
                         background: '#ff5722',
                         color: '#fff',
                         border: 'none',
