@@ -551,8 +551,8 @@ export default function Interviews() {
                             onClick={() => abrirModalReabertura(s)}
                             title="Reabrir ficha encerrada (Administrador)"
                             style={{
-                              background: '#0f172a',
-                              color: '#fff',
+                              background: '#FFFFFF',
+                              color: '#141413',
                               border: 'none',
                               padding: '0.42rem 0.75rem',
                               borderRadius: '6px',
