@@ -496,8 +496,8 @@ export default function Companies() {
         CNPJ: g.cnpj || '',
         Classificacao: g.isLeadBase ? 'Lead Base' : 'Lead Novo',
         'Especialista (Closer)': g.vendedorNome || '',
-        'Setor / Departamento': g.vendedorDepartamento || '',
         SDR: g.sdrNome || '',
+        'Setor / Departamento': g.vendedorDepartamento || '',
         'Qtd Socios': membros.length,
         Socios: membros.map((m) => m.nomeExibicao || m.nome_participante || m.nome || '').filter(Boolean).join(' / '),
         'Modalidade Almoco': modalidade,
@@ -545,7 +545,7 @@ export default function Companies() {
       const ws = XLSX.utils.json_to_sheet(linhasObj);
       ws['!cols'] = [
         { wch: 8 }, { wch: 36 }, { wch: 20 }, { wch: 13 },
-        { wch: 28 }, { wch: 22 }, { wch: 26 }, { wch: 11 },
+        { wch: 28 }, { wch: 26 }, { wch: 22 }, { wch: 11 },
         { wch: 38 }, { wch: 18 }, { wch: 14 }, { wch: 22 },
         { wch: 22 }, { wch: 24 }
       ];

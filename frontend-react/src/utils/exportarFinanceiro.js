@@ -209,8 +209,8 @@ export async function exportarConsolidadoFinanceiro({
       CNPJ: extrairCnpjFormatado(r),
       Classificacao: resp.isLeadBase ? 'Lead Base' : 'Lead Novo',
       'Especialista (Closer)': resp.vendedorNome,
-      'Setor / Departamento': resp.vendedorDepartamento,
       SDR: resp.sdrNome,
+      'Setor / Departamento': resp.vendedorDepartamento,
       Participante: r.nome_participante || '',
       Telefone: r.telefone || '',
       Email: r.email || '',
@@ -294,7 +294,7 @@ export async function exportarConsolidadoFinanceiro({
   const ws = XLSX.utils.json_to_sheet(linhas);
   ws['!cols'] = [
     { wch: 10 }, { wch: 10 }, { wch: 36 }, { wch: 20 },
-    { wch: 13 }, { wch: 28 }, { wch: 22 }, { wch: 26 },
+    { wch: 13 }, { wch: 28 }, { wch: 26 }, { wch: 22 },
     { wch: 28 }, { wch: 16 }, { wch: 28 }, { wch: 16 },
     { wch: 15 }, { wch: 18 }, { wch: 18 }, { wch: 14 },
     { wch: 24 }, { wch: 28 }, { wch: 17 }, { wch: 15 },

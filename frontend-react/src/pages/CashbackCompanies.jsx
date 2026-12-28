@@ -375,8 +375,8 @@ export default function CashbackCompanies() {
       CNPJ: e.cnpj || '',
       Classificacao: e.isLeadBase ? 'Lead Base' : 'Lead Novo',
       'Especialista (Closer)': e.vendedorNome || '',
-      'Setor / Departamento': e.vendedorDepartamento || '',
       SDR: e.sdrNome || '',
+      'Setor / Departamento': e.vendedorDepartamento || '',
       Participantes: e.membros.map((m) => m.nome_participante || m.nome).filter(Boolean).join(' / '),
       'Status Almoco': e.almocoPago ? 'Almoco Pago' : e.cortesia ? 'Cortesia' : e.semAlmoco ? 'Sem Almoco' : 'Pendente',
       'CV Cartao': e.cvCartao || '',
@@ -422,7 +422,7 @@ export default function CashbackCompanies() {
       const ws = XLSX.utils.json_to_sheet(linhasObj);
       ws['!cols'] = [
         { wch: 36 }, { wch: 20 }, { wch: 13 }, { wch: 28 },
-        { wch: 22 }, { wch: 26 }, { wch: 36 }, { wch: 16 },
+        { wch: 26 }, { wch: 22 }, { wch: 36 }, { wch: 16 },
         { wch: 14 }, { wch: 20 }, { wch: 20 }, { wch: 42 },
         { wch: 24 }, { wch: 24 }, { wch: 24 }, { wch: 22 }
       ];
