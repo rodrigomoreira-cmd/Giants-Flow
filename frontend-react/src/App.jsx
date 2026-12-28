@@ -1,3 +1,4 @@
+import { lazyWithRetry } from './utils/chunkRecovery';
 import React, { Suspense, lazy, useEffect, useState, useCallback } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 
@@ -14,20 +15,20 @@ import Home from './pages/Home';
 import ProposalContractPdf from './pages/ProposalContractPdf';
 import FichaPdf from './pages/FichaPdf';
 
-const Companies = lazy(() => import('./pages/Companies'));
-const CompanyDetail = lazy(() => import('./pages/CompanyDetail'));
-const WarRoom = lazy(() => import('./pages/WarRoom'));
-const Interviews = lazy(() => import('./pages/Interviews'));
-const InterviewDetail = lazy(() => import('./pages/InterviewDetail'));
-const InterviewEdit = lazy(() => import('./pages/InterviewEdit'));
-const Approvals = lazy(() => import('./pages/Approvals'));
-const CashbackCompanies = lazy(() => import('./pages/CashbackCompanies'));
-const Lunch = lazy(() => import('./pages/Lunch'));
-const AdminUsers = lazy(() => import('./pages/AdminUsers'));
-const AdminCompanies = lazy(() => import('./pages/AdminCompanies'));
-const AdminCohorts = lazy(() => import('./pages/AdminCohorts'));
-const AdminRules = lazy(() => import('./pages/AdminRules'));
-const AuditLogs = lazy(() => import('./pages/AuditLogs'));
+const Companies = lazyWithRetry(() => import('./pages/Companies'));
+const CompanyDetail = lazyWithRetry(() => import('./pages/CompanyDetail'));
+const WarRoom = lazyWithRetry(() => import('./pages/WarRoom'));
+const Interviews = lazyWithRetry(() => import('./pages/Interviews'));
+const InterviewDetail = lazyWithRetry(() => import('./pages/InterviewDetail'));
+const InterviewEdit = lazyWithRetry(() => import('./pages/InterviewEdit'));
+const Approvals = lazyWithRetry(() => import('./pages/Approvals'));
+const CashbackCompanies = lazyWithRetry(() => import('./pages/CashbackCompanies'));
+const Lunch = lazyWithRetry(() => import('./pages/Lunch'));
+const AdminUsers = lazyWithRetry(() => import('./pages/AdminUsers'));
+const AdminCompanies = lazyWithRetry(() => import('./pages/AdminCompanies'));
+const AdminCohorts = lazyWithRetry(() => import('./pages/AdminCohorts'));
+const AdminRules = lazyWithRetry(() => import('./pages/AdminRules'));
+const AuditLogs = lazyWithRetry(() => import('./pages/AuditLogs'));
 
 function RotaAutorizada({ children, permitir, bloquear }) {
   const [estado, setEstado] = useState(() => {
