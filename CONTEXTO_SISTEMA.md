@@ -162,3 +162,80 @@
 - `f826a4a` (2026-12-28) ÔÇö docs: atualizar CONTEXTO_SISTEMA.md com 55a4ff4 e versao Cloudflare de31e8a1
 - `55a4ff4` (2026-12-23) ÔÇö feat(turmas): permitir exclusao completa por ADMIN via RPC com confirmacao
 <!-- SYNC_DEPLOY_END -->
+
+---
+
+## Atualização 2026-12-28 — Polimento Visual, Suíte de Testes Automatizados (Vitest + Playwright) & Pendências
+
+### 1. Polimento Visual Publicado (`frontend-react`)
+Telas revisadas e publicadas em produção (`https://giants-flow.acelerador.workers.dev`):
+- **Shell Global:** Header, Sidebar e `src/polish.css` (incluindo alinhamento numérico à direita com `tabular-nums` em `table td input[type="number"]`).
+- **Operação:** `Home.jsx`, `WarRoom.jsx`, `Companies.jsx` (`/companies`), `Lunch.jsx` (`/lunch`), `Interviews.jsx` (`/interviews`), `Approvals.jsx` (`/approvals`), `CashbackCompanies.jsx` (`/cashback`).
+- **Administração:**
+  - `AdminUsers.jsx` (`/admin/users`): corrigido typo no botão de submit (`Criar Operaçãor` -> `Criar Operador`).
+  - `AdminCompanies.jsx` (`/admin/companies`): refinamento visual e filtros rápidos.
+  - `AdminCohorts.jsx` (`/admin/cohorts`): grade de cards ajustada de `minmax(380px, 1fr)` para `minmax(310px, 1fr)` para melhor uso de largura em telas grandes/ultrawide.
+  - `AdminRules.jsx` (`/admin/rules`): botões `Atualizar` (produtos) e `Salvar` (regras) padronizados com `minWidth: '86px'` e `whiteSpace: 'nowrap'`.
+  - `AuditLogs.jsx` (`/admin/audit`):
+    - Fallbacks PT/EN aplicados nas colunas:
+      - `tabela`: `log.tabela || log.table_name || '-'`
+      - `operacao`: `log.operacao || log.acao || log.action || log.operation`
+      - `registro`: `log.registro_id || log.record_id || log.entity_id || '-'`
+    - Botão `Ver Diff JSON` / `Ocultar Diff` com `whiteSpace: 'nowrap'`.
+
+### 2. Suíte de Testes Automatizados (`frontend-react/`)
+- **Scripts adicionados ao `frontend-react/package.json`:**
+  - `npm run test:unit` -> `vitest run`
+  - `npm run test:e2e` -> `playwright test`
+  - `npm run test:all` -> `npm run test:unit && npm run test:e2e`
+  - `npm run test:login` -> `node tests/e2e/salvar-sessao.mjs`
+- **Arquivos de configuração:**
+  - `frontend-react/vitest.config.js` (ambiente `jsdom`, padrão `tests/unit/**/*.test.{js,jsx}`)
+  - `frontend-react/playwright.config.js` (viewport `1440x900`, `baseURL` padrão `https://giants-flow.acelerador.workers.dev`, sobrescrevível por `TEST_BASE_URL`)
+  - `frontend-react/.gitignore` atualizado com `tests/e2e/.auth/`, `.env.test`, `playwright-report/`, `test-results/`.
+- **Autenticação E2E (Google OAuth):**
+  - `src/pages/Login.jsx` utiliza exclusivamente **Google Corporativo OAuth** (`Entrar com Google Corporativo` em modal/popup), sem formulário de e-mail/senha.
+  - `tests/e2e/salvar-sessao.mjs` abre o Chromium para login manual único e salva o `storageState` em `tests/e2e/.auth/user.json`.
+  - O projeto `autenticado` no `playwright.config.js` é ativado automaticamente quando `tests/e2e/.auth/user.json` existe.
+- **Cobertura e Resultados Validados:**
+  1. **Unitários (Vitest) — `tests/unit/regras.test.js`:** `3/3` aprovados (`1.98s`)
+     - Formatação monetária BRL (`fmtBRL`)
+     - Limpeza de prefixo duplicado `CV:` (`limparPrefixoCV`)
+     - Mapeamento de colunas de auditoria com fallbacks PT/EN (`mapearLogAuditoria`)
+  2. **E2E Público (Playwright) — `tests/e2e/sistema.spec.js`:** `12/12` aprovados (local `http://localhost:4173` em `26.5s` e produção em `31.0s`)
+     - Carregamento das 11 rotas principais sem erros de console/JS
+     - Ausência de overflow horizontal em `1440x900`
+  3. **E2E Autenticado (Playwright) — `fluxos-autenticados.spec.js` + `acoes-avancadas.spec.js`:** `16/16` aprovados (`26.8s`)
+     - Todas as 11 rotas protegidas renderizam logadas, sem erro JS e sem overflow horizontal
+     - `/admin/users`: abre e fecha o modal `Novo Usuário` sem gravar dados
+     - `/admin/companies`: alterna filtros rápidos (`Pagos sem CV`, `Cortesias`, `Todos`) sem erro JS
+     - `/admin/audit`: alterna abertura/fechamento de `Ver Diff JSON` / `Ocultar Diff`
+     - `/approvals` e `/cashback`: valida download real de `.csv` e `.xlsx`
+
+### 3. Comandos Rápidos de Teste
+```powershell
+Set-Location 'C:\Projetos\sistema-eventos\codigo\frontend-react'
+
+# Unitarios
+npm run test:unit
+
+# Capturar ou renovar sessao Google OAuth (sempre rodar sem TEST_BASE_URL para usar producao)
+Remove-Item Env:TEST_BASE_URL -ErrorAction SilentlyContinue
+npm run test:login
+
+# E2E autenticado (modais, filtros, Diff JSON e downloads CSV/XLSX)
+npm run test:e2e -- --project=autenticado
+
+# Smoke publico contra build local (com npx vite preview --port 4173 em outro terminal)
+$env:TEST_BASE_URL = 'http://localhost:4173'
+npm run test:e2e -- --project=smoke-publico
+```
+
+### 4. Checklist Atualizado & Pendências Abertas
+- [x] Cloudflare Workers Builds conectado em `main` (`root: frontend-react`, `npm run build`, `npx wrangler deploy`)
+- [x] Build variables configuradas (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_SESSION_TTL_MINUTES`)
+- [x] Polimento visual publicado em produção
+- [x] Suíte Vitest + Playwright (público e autenticado) criada e validada
+- [ ] **Supabase Auth (Redirect URLs):** confirmar liberação de `https://giants-flow.acelerador.workers.dev/**` em `Authentication -> URL Configuration`
+- [ ] **Auditoria (`/admin/audit`):** validar em produção se `data/hora`, `tabela`, `ação` e `registro` passaram a exibir valores após o patch de fallbacks em `AuditLogs.jsx`
+- [ ] **Git:** commitar `CONTEXTO_SISTEMA.md` e os arquivos da suíte de testes (`frontend-react/.gitignore`, `package.json`, `package-lock.json`, `vitest.config.js`, `playwright.config.js`, `tests/`)
