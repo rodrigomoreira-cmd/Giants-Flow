@@ -2,6 +2,7 @@ import { lazy } from 'react';
 
 const CHAVE_RELOAD = 'giants_chunk_reload_at';
 const JANELA_TRAVA_MS = 15000;
+let recarregandoAgora = false;
 
 const ehErroDeChunk = (erro) => {
   const msg = String(erro?.message || erro || '');
@@ -11,6 +12,7 @@ const ehErroDeChunk = (erro) => {
 };
 
 export function tentarRecarregarPorChunk() {
+  if (recarregandoAgora) return true;
   try {
     const ultimo = Number(sessionStorage.getItem(CHAVE_RELOAD) || 0);
     const agora = Date.now();
@@ -21,6 +23,7 @@ export function tentarRecarregarPorChunk() {
   } catch (_) {
     // sessionStorage indisponivel: segue com reload
   }
+  recarregandoAgora = true;
   window.location.reload();
   return true;
 }
@@ -28,15 +31,15 @@ export function tentarRecarregarPorChunk() {
 export function instalarRecuperacaoDeChunks() {
   if (typeof window === 'undefined') return;
 
-  window.addEventListener('vite:preloadError', (event) => {
-    event.preventDefault();
+  window.addEventListener('vite:preloadError', () => {
+    // Nao chamar event.preventDefault(): impedir o default faz o __vitePreload
+    // resolver como undefined e quebrar React.lazy com "reading 'default'".
     tentarRecarregarPorChunk();
   });
 
   window.addEventListener('unhandledrejection', (event) => {
-    if (ehErroDeChunk(event?.reason)) {
+    if (ehErroDeChunk(event?.reason) && tentarRecarregarPorChunk()) {
       event.preventDefault();
-      tentarRecarregarPorChunk();
     }
   });
 }
