@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
-    "test:all": "npm run test:unit && npm run test:e2e"
+    "test:all": "npm run test:unit && npm run test:e2e",
+    "test:login": "node tests/e2e/salvar-sessao.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

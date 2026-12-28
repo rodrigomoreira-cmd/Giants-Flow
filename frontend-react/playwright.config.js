@@ -1,4 +1,9 @@
-import { defineConfig } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const authFile = path.resolve('tests/e2e/.auth/user.json');
+const temSessaoSalva = fs.existsSync(authFile);
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -11,4 +16,24 @@ export default defineConfig({
     viewport: { width: 1440, height: 900 },
   },
   reporter: [['list'], ['html', { open: 'never' }]],
+  projects: [
+    {
+      name: 'smoke-publico',
+      testMatch: /sistema\.spec\.js/,
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+    },
+    ...(temSessaoSalva
+      ? [
+          {
+            name: 'autenticado',
+            testMatch: /fluxos-autenticados\.spec\.js/,
+            use: {
+              ...devices['Desktop Chrome'],
+              viewport: { width: 1440, height: 900 },
+              storageState: authFile,
+            },
+          },
+        ]
+      : []),
+  ],
 });
