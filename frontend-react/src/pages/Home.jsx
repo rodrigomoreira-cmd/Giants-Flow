@@ -333,7 +333,7 @@ export default function Home() {
       : []),
     {
       titulo: 'Aprovações (Financeiro)',
-      subtitulo: 'Análise de crédito/Serasa, aprovação de contratos e CSV',
+      subtitulo: 'Análise de crédito/Serasa, aprovação de contratos e Excel / CSV',
       icone: 'verified',
       cor: '#1A5E42',
       rota: ROTAS_SISTEMA.approvals,

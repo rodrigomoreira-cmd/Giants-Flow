@@ -177,3 +177,45 @@ a:focus-visible {
   border-color: var(--color-vermilion);
   color: var(--color-vermilion);
 }
+
+/* GIANTS_HOME_POLISH_START */
+/* 9. Polimento da Tela Inicial, Header e Sidebar recolhida */
+header select,
+header .turma-select {
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+
+aside button:focus-visible {
+  outline: 1px solid var(--color-vermilion);
+  outline-offset: 1px;
+}
+
+/* Badges compactos quando a sidebar estiver recolhida */
+aside[style*="width: 64px"] span,
+aside[style*="width: 68px"] span,
+aside[style*="width: 72px"] span,
+aside[data-collapsed="true"] span {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Suavizar rolagem do painel lateral direito e evitar corte superior */
+.home-right-panel,
+[class*="feed-panel"] {
+  overflow-y: auto;
+  padding-top: 0.75rem;
+}
+/* GIANTS_HOME_POLISH_END */
+
+/* GIANTS_WARROOM_POLISH_START */
+/* 10. Polimento da War Room (tabela consolidada e listas inferiores) */
+.warroom-table-full,
+table {
+  font-variant-numeric: tabular-nums;
+}
+
+.warroom-scroll-list {
+  padding-bottom: 1rem !important;
+}
+/* GIANTS_WARROOM_POLISH_END */

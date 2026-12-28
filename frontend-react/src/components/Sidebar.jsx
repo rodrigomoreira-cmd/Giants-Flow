@@ -310,10 +310,10 @@ export default function Sidebar() {
           <span
             style={{
               position: 'absolute',
-              top: '4px',
-              right: '8px',
-              minWidth: '16px',
-              height: '16px',
+              top: '2px',
+              right: '4px',
+              minWidth: '15px',
+              height: '15px',
               padding: '0 3px',
               borderRadius: 0,
               background: '#E03E1A',

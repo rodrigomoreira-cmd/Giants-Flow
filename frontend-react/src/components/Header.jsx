@@ -82,6 +82,7 @@ export default function Header() {
 
         <select
           value={String(turmaSelecionada || '')}
+          title={turmaAtual ? ((turmaAtual.codigo ? '[' + turmaAtual.codigo + '] ' : '') + (turmaAtual.nome || '')) : ''}
           onChange={(e) => mudarTurma(e.target.value)}
           disabled={carregandoTurmas || turmasVisiveis.length === 0}
           style={{
@@ -96,7 +97,7 @@ export default function Header() {
             outline: 'none',
             cursor: 'pointer',
             minWidth: 'min(200px, 100%)',
-            maxWidth: '420px',
+            maxWidth: '560px',
             flex: '1 1 200px'
           }}
         >

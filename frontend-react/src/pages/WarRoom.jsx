@@ -977,7 +977,7 @@ export default function WarRoom() {
 
               <div style={{ marginTop: '0.9rem', paddingTop: '0.65rem', borderTop: '1px dashed #cbd5e1', display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: '#475569' }}>
                 <span>Entradas PAC (Caixa): <strong>{fmtBRL(pac.caixaEntradas)}</strong></span>
-                <span>Entradas GIANTS (Caixa): <strong>{fmtBRL(giants.caixaEntradas)}</strong></span>
+                <span title='Entradas de caixa referentes aos contratos GIANTS'>Caixa GIANTS: <strong>{fmtBRL(giants.caixaEntradas)}</strong></span>
               </div>
             </div>
           </div>
