@@ -131,12 +131,12 @@
   - Atualizar `CORS_ORIGIN` no Render (`https://giants-flow.acelerador.workers.dev`), caso o backend Node continue em uso.
 
 <!-- SYNC_DEPLOY_START -->
-## Última Atualização de Produção — Carteira & Exportação 100% Frontend
+## Última Atualização de Produção — Carteira, Exportação 100% Frontend & Blindagem SPA
 
-- **Atualizado em:** 28/12/2026 13:59 (BRT)
-- **Branch / Commit (`origin/main`):** `main` @ `1692357`
+- **Atualizado em:** 28/12/2026 15:31 (BRT)
+- **Branch / Commit (`origin/main`):** `main` @ `32ed31e`
 - **URL de Produção (Cloudflare Workers):** `https://giants-flow.acelerador.workers.dev`
-- **Cloudflare Version ID ativo:** `de31e8a1-f903-4289-8577-eafb5e8f69e0`
+- **Cloudflare Version ID ativo:** `aef07cef-ca37-44b7-8e72-7533c0002b6a`
 - **Dependência de backend Node (`VITE_API_URL` / `CORS_ORIGIN` no Render):** **Removida** (`0` referências a `VITE_API_URL` em `frontend-react/src`; todas as exportações rodam 100% no frontend via Supabase + SheetJS).
 
 ### Entregas incluídas
@@ -144,16 +144,21 @@
    - Seleção do responsável mais recente por empresa (`updated_at` / `created_at` / `id DESC`) com **Especialista (Closer)** + **(Setor)** e **SDR** independentes.
    - Badge `Lead Base` (quando há Closer preenchido) / `Lead Novo` (sem Closer).
    - Filtros combináveis por carteira (`Lead Base` / `Lead Novo`), **Setor / Departamento** (`vendedor_departamento`) e **Especialista (Closer)**.
-   - Exportação **Excel (`.xlsx`)** e **CSV** 100% frontend respeitando os filtros ativos.
+   - Exportação **Excel (`.xlsx`)** e **CSV** 100% frontend respeitando os filtros ativos, com ordem de colunas **`Especialista (Closer)` | `SDR` | `Setor / Departamento`**.
 2. **Exportação Consolidada Financeira (`src/utils/exportarFinanceiro.js`, `Approvals.jsx`, `WarRoom.jsx`):**
-   - Remoção das 2 últimas chamadas legadas ao endpoint `/financeiro/exportar-csv` (`VITE_API_URL`).
-   - Utilitário compartilhado `exportarConsolidadoFinanceiro` gerando `.xlsx` e `.csv` (PT-BR `;` + BOM) com as 30 colunas originais do financeiro + 4 colunas de carteira (`Classificacao`, `Especialista (Closer)`, `Setor / Departamento`, `SDR`).
+   - Remoção das chamadas legadas ao endpoint `/financeiro/exportar-csv` (`VITE_API_URL`).
+   - Utilitário compartilhado `exportarConsolidadoFinanceiro` gerando `.xlsx` e `.csv` (PT-BR `;` + BOM) com as 30 colunas originais do financeiro + 4 colunas de carteira (`Classificacao`, `Especialista (Closer)`, `SDR`, `Setor / Departamento`).
+3. **Blindagem de Chunks SPA e Cache (`src/utils/chunkRecovery.js`, `src/main.jsx`, `src/App.jsx`, `public/_headers`):**
+   - `lazyWithRetry` nas 14 rotas + listeners de `vite:preloadError` (sem `event.preventDefault()` para evitar `undefined.default` no `React.lazy`) e `unhandledrejection`, com trava de 15s no `sessionStorage`.
+   - `public/_headers` configurado com `Cache-Control: no-cache, no-store, must-revalidate` em `/*` e `Cache-Control: public, max-age=3600, must-revalidate` (sem `immutable`) em `/assets/*`.
 
 ### Commits recentes (`main`)
+- `32ed31e` (2026-12-28) ÔÇö fix(spa): corrigir vite:preloadError no chunkRecovery e remover immutable de /assets/*
+- `65e8218` (2026-12-28) ÔÇö fix(spa): adicionar recuperacao automatica de chunks apos deploy e ajustar _headers
+- `7a3b837` (2026-12-28) ÔÇö chore(exportacao): reordenar colunas para Especialista (Closer), SDR e Setor / Departamento
+- `c46a87c` (2026-12-28) ÔÇö docs(contexto): atualizar CONTEXTO_SISTEMA.md com carteira, exportacao 100% frontend e Version ID Cloudflare
 - `1692357` (2026-12-28) ÔÇö feat(exportacao): migrar consolidado financeiro Excel/CSV para 100% frontend em Approvals e WarRoom
 - `68e1ffd` (2026-12-28) ÔÇö feat(carteira): exibir Especialista (Closer/SDR), filtros de setor e exportacao Excel/CSV em Empresas e Cashback
 - `f826a4a` (2026-12-28) ÔÇö docs: atualizar CONTEXTO_SISTEMA.md com 55a4ff4 e versao Cloudflare de31e8a1
 - `55a4ff4` (2026-12-23) ÔÇö feat(turmas): permitir exclusao completa por ADMIN via RPC com confirmacao
-- `af1b746` (2026-12-23) ÔÇö fix(realtime): mover useRealtimeListener para o topo nas 8 telas (React #310)
-- `5b80abc` (2026-12-23) ÔÇö feat(frontend): exibe vendedor, SDR e Lead Base/Novo e atualiza contexto
 <!-- SYNC_DEPLOY_END -->
