@@ -98,3 +98,34 @@
 - **[2026-12-18 a 2026-12-21] RLS via JWT e Fix de Sessão Fantasma:** Criadas `public.fn_app_user_role()` e `public.fn_app_user_id()` (`SECURITY DEFINER`) e atualizadas as 22 policies nas 8 tabelas protegidas para aceitar JWT do Supabase Auth (com fallback para `app.*`). Fix de validação de sessão Supabase commitado no `origin/main` em `4a151f8`; contexto atualizado em `becab09`.
 - **[2026-12-23] Vendedor, SDR e `Lead Base` / `Lead Novo`:** Adicionadas `vendedor_nome`, `vendedor_departamento` e `sdr_nome` em `public.fichas` e `public.vw_fichas_operacao`; `telefone`/`email` migrados para `silver."Silver_SGA_Pessoas"` e `cpf` removido da carga n8n; snapshot validado com `12.530` fichas (`2.418` `Lead Base` / `10.112` `Lead Novo`). Patches reaplicados sobre `origin/main` (`becab09`) em `api.js`, `Companies.jsx` e `CompanyDetail.jsx`, preservando o `package-lock.json` oficial (`xlsx` + `wrangler`) e consolidando este contexto.
 - **[2026-12-23] Fix React error #310 (`useRealtimeListener`):** Movida a chamada de `useRealtimeListener` para o topo (logo após o `useEffect` principal) nas 8 telas onde estava fora das Rules of Hooks (`Approvals`, `CashbackCompanies`, `Companies`, `CompanyDetail`, `InterviewDetail`, `Interviews`, `Lunch` e `WarRoom`); `Home.jsx` já estava correta. Build validado (`681 ms`) e enviado para `origin/main`.
+
+## Atualização 2026-12-23 — Exclusão de Turmas (ADMIN), Fix #310 e Deploy (registrado em 2026-12-28)
+
+### Commits relevantes (`main`)
+- `55a4ff4` — `feat(turmas): permitir exclusao completa por ADMIN via RPC com confirmacao` (`frontend-react/src/services/api.js`, `frontend-react/src/pages/AdminCohorts.jsx`; `59 insertions(+), 10 deletions(-)`).
+- `af1b746` — `fix(realtime): mover useRealtimeListener para o topo nas 8 telas (React #310)`.
+
+### Banco de Dados (Supabase `zipqekimxdgxxmccewlg.supabase.co`)
+- Foreign keys mantidas como `ON DELETE NO ACTION` (`aplicacoes_turma_id_fkey`, `propostas_turma_id_fkey`, `propostas_aplicacao_id_fkey`).
+- Criadas duas RPCs `SECURITY DEFINER`, com `REVOKE ALL` de `PUBLIC, anon` e `GRANT EXECUTE` apenas para `authenticated, service_role` (validação interna de `ADMIN` via `public.fn_app_user_role()`, além de `service_role` e owner no SQL Editor):
+  - `public.fn_resumo_exclusao_turma(p_turma_id integer)` (`STABLE`) — retorna as contagens prévias de remoção (`fichas`, `aplicacoes`, `entrevistas`, `propostas`, `propostas_outra_turma`, `analises_financeiras`, `mesas` e `auditoria_preservada`). Validada em leitura na turma `#1` (`Imersão Executiva - Edição Oficial`): `27` aplicações, `14` propostas, `11` análises financeiras, `0` fichas, `0` entrevistas e `0` mesas (`52` vínculos).
+  - `public.fn_excluir_turma_admin(p_turma_id integer)` — remove em transação única na ordem `analises_financeiras` -> `propostas` -> `entrevistas` -> `aplicacoes` -> `fichas` -> `mesas` (faixa `turma_id::bigint * 1000` até `(turma_id::bigint + 1) * 1000`) -> `turmas`, preservando `auditoria_eventos` e registrando resumo em `public.log_auditoria`.
+
+### Frontend (`frontend-react`)
+- `src/services/api.js`: adicionada rota `GET /turmas/:id/resumo-exclusao` (`fn_resumo_exclusao_turma`) e atualizada `DELETE /turmas/:id` (`fn_excluir_turma_admin`).
+- `src/pages/AdminCohorts.jsx`: `excluirTurma(t)` consulta o resumo real antes de abrir o modal de confirmação com as contagens detalhadas, exibe aviso de registros de outra turma/auditoria preservada e troca `turmaSelecionada` caso a turma ativa seja removida.
+- Build local (`npm run build`, `801 ms`): chunks principais `assets/index-D0YSxq9f.js` (`179.064` bytes) e `assets/AdminCohorts-yIrFD68k.js` (`37.142` bytes).
+
+### Deploy em Produção (Cloudflare Workers Static Assets)
+- URL: `https://giants-flow.acelerador.workers.dev`
+- Versão ativa (`100%`): `de31e8a1-f903-4289-8577-eafb5e8f69e0` (publicada em `2026-12-23T17:37:06.849Z` / `14:37 BRT`, via `npx wrangler deploy` com Wrangler `4.173.1`).
+- Versão anterior: `1f8dd2eb-9aa6-4a7a-876a-4859a8e7cfc5` (`2026-12-23T16:36:05.262Z` / `13:36 BRT`).
+- Verificação na borda: `index.html` (`Cache-Control: public, must-revalidate, max-age=0`) aponta para `assets/index-D0YSxq9f.js`; ambos `assets/index-D0YSxq9f.js` e `assets/AdminCohorts-yIrFD68k.js` retornando `HTTP 200 (text/javascript)`.
+
+### Pontos de Atenção e Pendências Abertas
+- O deploy manual de `de31e8a1-f903-4289-8577-eafb5e8f69e0` utilizou `frontend-react/.env` local, onde `VITE_API_URL` e `VITE_SESSION_TTL_MINUTES` estavam ausentes:
+  - `VITE_SESSION_TTL_MINUTES` tende a cair no padrão de `480` min em `session.js`.
+  - `VITE_API_URL` caiu no fallback `'/api'` em 3 pontos (`src/pages/Approvals.jsx:L535`, `src/pages/Companies.jsx:L691`, `src/pages/WarRoom.jsx:L238`). Para restaurar `VITE_API_URL`, rodar um build pelo Cloudflare Workers Builds (onde as Build variables estão configuradas) ou adicionar a variável ao `.env` local antes de futuros deploys manuais.
+- Checklist pós-deploy pendente:
+  - Liberar Redirect URLs no Supabase Auth (`https://giants-flow.acelerador.workers.dev/**`).
+  - Atualizar `CORS_ORIGIN` no Render (`https://giants-flow.acelerador.workers.dev`), caso o backend Node continue em uso.
