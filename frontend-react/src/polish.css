@@ -219,3 +219,12 @@ table {
   padding-bottom: 1rem !important;
 }
 /* GIANTS_WARROOM_POLISH_END */
+
+/* GIANTS_COMPANIES_POLISH_START */
+/* 11. Polimento da tabela de Empresas (altura de linhas e truncamento de botoes) */
+table td button {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* GIANTS_COMPANIES_POLISH_END */

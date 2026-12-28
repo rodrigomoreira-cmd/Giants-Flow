@@ -1370,7 +1370,7 @@ export default function Companies() {
 
                     <td style={{ padding: '1rem', color: '#64748b', fontSize: '0.85rem', fontFamily: 'monospace' }}>
                       {g.apenasGiants ? (
-                        `Inscrição Individual • Ref #${g.idPrincipal}`
+                        'Inscrição Individual'
                       ) : g.cnpj ? (
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
                           <span>{g.cnpj}</span>
