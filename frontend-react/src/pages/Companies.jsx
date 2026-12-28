@@ -41,6 +41,36 @@ const normalizarChaveEmpresa = (emp) => {
   return `id:${emp.id}`;
 };
 
+const extrairTimestampOrdenacao = (m) => {
+  const raw = m?.updated_at || m?.created_at || '';
+  const ts = raw ? Date.parse(raw) : NaN;
+  return Number.isFinite(ts) ? ts : 0;
+};
+
+const obterResponsaveisMaisRecentes = (membros = []) => {
+  const ordenados = [...membros].sort((a, b) => {
+    const diffTs = extrairTimestampOrdenacao(b) - extrairTimestampOrdenacao(a);
+    if (diffTs !== 0) return diffTs;
+    return Number(b?.id || 0) - Number(a?.id || 0);
+  });
+
+  const fichaCloser = ordenados.find((m) => String(m?.vendedor_nome || '').trim());
+  const fichaSdr = ordenados.find((m) => String(m?.sdr_nome || '').trim());
+
+  const vendedorNome = String(fichaCloser?.vendedor_nome || '').trim();
+  const vendedorDepartamento = fichaCloser
+    ? String(fichaCloser?.vendedor_departamento || '').trim()
+    : '';
+  const sdrNome = String(fichaSdr?.sdr_nome || '').trim();
+
+  return {
+    isLeadBase: Boolean(vendedorNome),
+    vendedorNome,
+    vendedorDepartamento,
+    sdrNome
+  };
+};
+
 const obterPapelUsuarioLogado = () => {
   try {
     const rawSessao = localStorage.getItem('sessao_operador') || sessionStorage.getItem('sessao_operador');
@@ -69,6 +99,10 @@ export default function Companies() {
   const [erro, setErro] = useState('');
   const [busca, setBusca] = useState('');
   const [filtroAlmoco, setFiltroAlmoco] = useState('todos'); // 'todos' | 'pagos' | 'giants' | 'cortesia' | 'pendentes'
+  const [filtroClassificacao, setFiltroClassificacao] = useState('todos'); // 'todos' | 'lead_base' | 'lead_novo'
+  const [filtroDepartamento, setFiltroDepartamento] = useState('todos');
+  const [filtroEspecialista, setFiltroEspecialista] = useState('todos');
+  const [exportandoPlanilha, setExportandoPlanilha] = useState(false);
   const [pagina, setPagina] = useState(1);
   const itensPorPagina = 60;
   const navigate = useNavigate();
@@ -263,8 +297,7 @@ export default function Companies() {
           '';
 
         const entrevistadorMesa =
-          alocadosMesa.find((m) => m.entrevistador_nome || m.vendedor_nome)?.entrevistador_nome ||
-          alocadosMesa.find((m) => m.vendedor_nome)?.vendedor_nome ||
+          alocadosMesa.find((m) => String(m.entrevistador_nome || '').trim())?.entrevistador_nome ||
           '';
 
         const refEsperaMesa =
@@ -304,19 +337,12 @@ export default function Companies() {
           !isDevolvidoAjuste &&
           alocadosMesa.length > 0;
 
-        const vendedoresDistintos = Array.from(
-          new Set(g.todosMembros.map((m) => String(m.vendedor_nome || '').trim()).filter(Boolean))
-        );
-        const sdrsDistintos = Array.from(
-          new Set(g.todosMembros.map((m) => String(m.sdr_nome || '').trim()).filter(Boolean))
-        );
-        const departamentosVendedor = Array.from(
-          new Set(g.todosMembros.map((m) => String(m.vendedor_departamento || '').trim()).filter(Boolean))
-        );
-        const isLeadBase = vendedoresDistintos.length > 0;
-        const vendedorNome = vendedoresDistintos.join(', ');
-        const sdrNome = sdrsDistintos.join(', ');
-        const vendedorDepartamento = departamentosVendedor.join(', ');
+        const {
+          isLeadBase,
+          vendedorNome,
+          vendedorDepartamento,
+          sdrNome
+        } = obterResponsaveisMaisRecentes(g.todosMembros);
 
         return {
           ...g,
@@ -355,6 +381,39 @@ export default function Companies() {
       .sort((a, b) => a.empresa.localeCompare(b.empresa, 'pt-BR', { sensitivity: 'base' }));
   }, [participantes, propostasFinanceiro]);
 
+  const departamentosDisponiveis = useMemo(() => {
+    const mapa = new Map();
+    for (const g of gruposEmpresas) {
+      const dep = String(g.vendedorDepartamento || '').trim();
+      if (!dep) continue;
+      mapa.set(dep, (mapa.get(dep) || 0) + 1);
+    }
+    return Array.from(mapa.entries())
+      .sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'))
+      .map(([nome, qtd]) => ({ nome, qtd }));
+  }, [gruposEmpresas]);
+
+  const totalSemDepartamento = useMemo(
+    () => gruposEmpresas.filter((g) => !String(g.vendedorDepartamento || '').trim()).length,
+    [gruposEmpresas]
+  );
+
+  const especialistasDisponiveis = useMemo(() => {
+    const mapa = new Map();
+    for (const g of gruposEmpresas) {
+      if (filtroDepartamento === 'sem_departamento' && g.vendedorDepartamento) continue;
+      if (filtroDepartamento !== 'todos' && filtroDepartamento !== 'sem_departamento' && g.vendedorDepartamento !== filtroDepartamento) {
+        continue;
+      }
+      const esp = String(g.vendedorNome || '').trim();
+      if (!esp) continue;
+      mapa.set(esp, (mapa.get(esp) || 0) + 1);
+    }
+    return Array.from(mapa.entries())
+      .sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'))
+      .map(([nome, qtd]) => ({ nome, qtd }));
+  }, [gruposEmpresas, filtroDepartamento]);
+
   const empresasFiltradas = gruposEmpresas.filter((g) => {
     const termo = (busca || '').toLowerCase().trim();
     const matchTermo =
@@ -364,10 +423,21 @@ export default function Companies() {
       String(g.idPrincipal).includes(termo) ||
       g.todosMembros.some((m) => m.nomeExibicao.toLowerCase().includes(termo)) ||
       g.vendedorNome.toLowerCase().includes(termo) ||
+      g.vendedorDepartamento.toLowerCase().includes(termo) ||
       g.sdrNome.toLowerCase().includes(termo) ||
       (g.isLeadBase ? 'lead base' : 'lead novo').includes(termo);
 
     if (!matchTermo) return false;
+
+    if (filtroClassificacao === 'lead_base' && !g.isLeadBase) return false;
+    if (filtroClassificacao === 'lead_novo' && g.isLeadBase) return false;
+
+    if (filtroDepartamento === 'sem_departamento' && g.vendedorDepartamento) return false;
+    if (filtroDepartamento !== 'todos' && filtroDepartamento !== 'sem_departamento' && g.vendedorDepartamento !== filtroDepartamento) {
+      return false;
+    }
+
+    if (filtroEspecialista !== 'todos' && g.vendedorNome !== filtroEspecialista) return false;
 
     if (filtroAlmoco === 'pendentes') return g.isPendente;
     if (filtroAlmoco === 'aguardando_mesa') return g.isAguardandoMesa;
@@ -380,10 +450,114 @@ export default function Companies() {
     if (filtroAlmoco === 'giants') return g.apenasGiants || g.sociosGiants.length > 0;
     if (filtroAlmoco === 'cortesia') return g.algumCortesia;
     if (filtroAlmoco === 'sem_almoco') return g.algumSemAlmoco;
-    if (filtroAlmoco === 'lead_base') return g.isLeadBase;
-    if (filtroAlmoco === 'lead_novo') return !g.isLeadBase;
     return true;
   });
+
+  const montarLinhasExportacao = () =>
+    empresasFiltradas.map((g) => {
+      const modalidade = g.apenasGiants
+        ? 'Membro GIANTS'
+        : g.algumPago
+        ? 'Almoço Pago'
+        : g.algumCortesia
+        ? 'Cortesia'
+        : g.algumSemAlmoco
+        ? 'Sem Almoço'
+        : 'Pendente';
+
+      const statusOperacional = g.isFechadoAprovado
+        ? 'Fechado / Aprovado'
+        : g.isAguardandoFinanceiro
+        ? 'Aguardando Financeiro'
+        : g.isDevolvidoAjuste
+        ? 'Devolvido para Ajuste'
+        : g.isDecisaoFutura
+        ? 'Decisão Futura'
+        : g.isNaoFechou
+        ? 'Não Fechou'
+        : g.isEmMesa
+        ? 'Em Mesa'
+        : g.isAguardandoMesa
+        ? 'Aguardando Mesa'
+        : 'Pendente';
+
+      const membros = Array.isArray(g.todosMembros) ? g.todosMembros : [];
+      const cbAlmoco = g.algumPago ? 1000 : 0;
+      const cbUpgrade = Math.max(
+        Number(g.cashbackUpgradeCnpj || 0),
+        ...membros.map((m) => Number(m.cashback_upgrade_90_pct || 0)),
+        0
+      );
+      const cbTotal = Math.max(Number(g.cashbackTotalCnpj || 0), cbAlmoco + cbUpgrade);
+
+      return {
+        ID: g.idPrincipal,
+        Empresa: g.empresa || '',
+        CNPJ: g.cnpj || '',
+        Classificacao: g.isLeadBase ? 'Lead Base' : 'Lead Novo',
+        'Especialista (Closer)': g.vendedorNome || '',
+        'Setor / Departamento': g.vendedorDepartamento || '',
+        SDR: g.sdrNome || '',
+        'Qtd Socios': membros.length,
+        Socios: membros.map((m) => m.nomeExibicao || m.nome_participante || m.nome || '').filter(Boolean).join(' / '),
+        'Modalidade Almoco': modalidade,
+        'CV Cartao': g.cvCartao || '',
+        'Cashback Disponivel (R$)': Number(cbTotal.toFixed(2)),
+        'Status Operacional': statusOperacional,
+        'Entrevistador Mesa': g.entrevistadorMesa || ''
+      };
+    });
+
+  const exportarCsvEmpresas = () => {
+    const linhasObj = montarLinhasExportacao();
+    if (linhasObj.length === 0) {
+      toastSistema('Nenhuma empresa no filtro atual para exportar.', 'aviso');
+      return;
+    }
+    const colunas = Object.keys(linhasObj[0]);
+    const escapar = (val) => {
+      if (typeof val === 'number') return String(val).replace('.', ',');
+      return `"${String(val ?? '').replace(/"/g, '""')}"`;
+    };
+    const csv = '\uFEFF' + [
+      colunas.join(';'),
+      ...linhasObj.map((row) => colunas.map((c) => escapar(row[c])).join(';'))
+    ].join('\n');
+
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `empresas-turma-${turmaSelecionada || 'ativa'}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const exportarExcelEmpresas = async () => {
+    const linhasObj = montarLinhasExportacao();
+    if (linhasObj.length === 0) {
+      toastSistema('Nenhuma empresa no filtro atual para exportar.', 'aviso');
+      return;
+    }
+    try {
+      setExportandoPlanilha(true);
+      const XLSX = await import('xlsx');
+      const ws = XLSX.utils.json_to_sheet(linhasObj);
+      ws['!cols'] = [
+        { wch: 8 }, { wch: 36 }, { wch: 20 }, { wch: 13 },
+        { wch: 28 }, { wch: 22 }, { wch: 26 }, { wch: 11 },
+        { wch: 38 }, { wch: 18 }, { wch: 14 }, { wch: 22 },
+        { wch: 22 }, { wch: 24 }
+      ];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Empresas');
+      XLSX.writeFile(wb, `empresas-turma-${turmaSelecionada || 'ativa'}.xlsx`);
+    } catch (err) {
+      toastSistema(`Erro ao exportar Excel: ${err.message || 'falha inesperada'}`, 'erro');
+    } finally {
+      setExportandoPlanilha(false);
+    }
+  };
 
   const totalPendentes = gruposEmpresas.filter((g) => g.isPendente).length;
   const totalAguardandoMesa = gruposEmpresas.filter((g) => g.isAguardandoMesa).length;
@@ -687,26 +861,48 @@ export default function Companies() {
         </div>
 
         <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
-          <a
-            href={`${import.meta.env.VITE_API_URL || '/api'}/financeiro/exportar-csv?turmaId=${turmaSelecionada || localStorage.getItem('turma_ativa_id') || '1491'}`}
-            target="_blank"
-            rel="noreferrer"
-            style={{
-              background: '#059669',
-              color: '#ffffff',
-              padding: '0.52rem 0.95rem',
-              borderRadius: '8px',
-              fontWeight: '800',
-              fontSize: '0.8rem',
-              textDecoration: 'none',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.38rem'
-            }}
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: '1.05rem' }}>download</span>
-            Exportar Planilha (Excel/CSV)
-          </a>
+          <button
+              type="button"
+              onClick={exportarExcelEmpresas}
+              disabled={exportandoPlanilha}
+              style={{
+                background: '#059669',
+                color: '#ffffff',
+                border: 'none',
+                padding: '0.52rem 0.95rem',
+                borderRadius: '8px',
+                fontWeight: '800',
+                fontSize: '0.8rem',
+                cursor: exportandoPlanilha ? 'wait' : 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.38rem',
+                opacity: exportandoPlanilha ? 0.7 : 1
+              }}
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: '1.05rem' }}>table_view</span>
+              {exportandoPlanilha ? 'Gerando Excel...' : 'Exportar Excel (.xlsx)'}
+            </button>
+            <button
+              type="button"
+              onClick={exportarCsvEmpresas}
+              style={{
+                background: '#0f172a',
+                color: '#ffffff',
+                border: 'none',
+                padding: '0.52rem 0.9rem',
+                borderRadius: '8px',
+                fontWeight: '800',
+                fontSize: '0.8rem',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.38rem'
+              }}
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: '1.05rem' }}>download</span>
+              Exportar CSV
+            </button>
           <button
             onClick={() => navigate('/lunch')}
             style={{ background: '#f0f9ff', border: '1px solid #bae6fd', padding: '0.52rem 0.95rem', borderRadius: '8px', fontWeight: '700', fontSize: '0.8rem', cursor: usuarioEhFinanceiro ? 'default' : 'pointer', display: 'inline-flex', alignItems: 'center', gap: '0.38rem', color: '#0369a1' }}
@@ -789,51 +985,83 @@ export default function Companies() {
         })}
       </div>
 
-      {/* Barra de Pesquisa + Subfiltros de Modalidade */}
-      <div style={{ display: 'flex', gap: '0.85rem', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap' }}>
-        <div style={{ flex: 1, minWidth: '280px', background: '#fff', padding: '0.72rem 1.1rem', borderRadius: '10px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '0.65rem', boxShadow: '0 1px 2px rgba(0,0,0,0.03)' }}>
-          <span className="material-symbols-outlined" style={{ color: '#94a3b8' }}>search</span>
-          <input
-            type="text"
-            value={busca}
-            onChange={(e) => { setBusca(e.target.value); setPagina(1); }}
-            placeholder="Pesquisar por Razão Social, Sócio, Vendedor, CNPJ ou ID..."
-            style={{ width: '100%', border: 'none', outline: 'none', fontSize: '0.9rem', color: '#1e293b' }}
-          />
-          {busca && (
-            <button
-              type="button"
-              onClick={() => { setBusca(''); setPagina(1); }}
-              style={{ background: '#f1f5f9', border: 'none', borderRadius: '6px', padding: '0.15rem 0.45rem', fontWeight: '800', color: '#475569', cursor: 'pointer', fontSize: '0.78rem' }}
-            >
-              ✕
-            </button>
-          )}
+      {/* Barra de Pesquisa + Subfiltros de Modalidade + Carteira (Lead Base/Novo, Setor e Especialista) */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '1.25rem' }}>
+        <div style={{ display: 'flex', gap: '0.85rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          <div style={{ flex: 1, minWidth: '280px', background: '#fff', padding: '0.72rem 1.1rem', borderRadius: '10px', border: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '0.65rem', boxShadow: '0 1px 2px rgba(0,0,0,0.03)' }}>
+            <span className="material-symbols-outlined" style={{ color: '#94a3b8' }}>search</span>
+            <input
+              type="text"
+              value={busca}
+              onChange={(e) => { setBusca(e.target.value); setPagina(1); }}
+              placeholder="Pesquisar por Razão Social, Sócio, Especialista, Setor, SDR, CNPJ ou ID..."
+              style={{ width: '100%', border: 'none', outline: 'none', fontSize: '0.9rem', color: '#1e293b' }}
+            />
+            {busca && (
+              <button
+                type="button"
+                onClick={() => { setBusca(''); setPagina(1); }}
+                style={{ background: '#f1f5f9', border: 'none', borderRadius: '6px', padding: '0.15rem 0.45rem', fontWeight: '800', color: '#475569', cursor: 'pointer', fontSize: '0.78rem' }}
+              >
+                ✕
+              </button>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+            {[
+              { id: 'pagos', label: `Almoço Pago (${totalPagos})` },
+              { id: 'cortesia', label: `Cortesia (${totalCortesia})` },
+              { id: 'sem_almoco', label: `Sem Almoço (${totalSemAlmoco})` },
+              { id: 'giants', label: `Com GIANTS (${totalGiants})` }
+            ].map((chip) => {
+              const ativo = filtroAlmoco === chip.id;
+              return (
+                <button
+                  key={chip.id}
+                  type="button"
+                  onClick={() => { setFiltroAlmoco(ativo ? 'todos' : chip.id); setPagina(1); }}
+                  style={{
+                    padding: '0.42rem 0.72rem',
+                    borderRadius: '8px',
+                    border: ativo ? '1.5px solid #0284c7' : '1px solid #cbd5e1',
+                    background: ativo ? '#e0f2fe' : '#ffffff',
+                    color: ativo ? '#0369a1' : '#475569',
+                    fontSize: '0.75rem',
+                    fontWeight: '700',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {chip.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '0.55rem', alignItems: 'center', flexWrap: 'wrap', background: '#ffffff', padding: '0.62rem 0.9rem', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+          <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+            Carteira:
+          </span>
+
           {[
-            { id: 'pagos', label: `Almoço Pago (${totalPagos})` },
-            { id: 'cortesia', label: `Cortesia (${totalCortesia})` },
-            { id: 'sem_almoco', label: `Sem Almoço (${totalSemAlmoco})` },
-            { id: 'giants', label: `Com GIANTS (${totalGiants})` },
-            { id: 'lead_base', label: `Lead Base (${totalLeadBase})` },
-            { id: 'lead_novo', label: `Lead Novo (${totalLeadNovo})` }
+            { id: 'lead_base', label: `Lead Base (${totalLeadBase})`, activeBg: '#e0e7ff', activeColor: '#3730a3', activeBorder: '#6366f1' },
+            { id: 'lead_novo', label: `Lead Novo (${totalLeadNovo})`, activeBg: '#f1f5f9', activeColor: '#0f172a', activeBorder: '#64748b' }
           ].map((chip) => {
-            const ativo = filtroAlmoco === chip.id;
+            const ativo = filtroClassificacao === chip.id;
             return (
               <button
                 key={chip.id}
                 type="button"
-                onClick={() => { setFiltroAlmoco(ativo ? 'todos' : chip.id); setPagina(1); }}
+                onClick={() => { setFiltroClassificacao(ativo ? 'todos' : chip.id); setPagina(1); }}
                 style={{
-                  padding: '0.42rem 0.72rem',
-                  borderRadius: '8px',
-                  border: ativo ? '1.5px solid #0284c7' : '1px solid #cbd5e1',
-                  background: ativo ? '#e0f2fe' : '#ffffff',
-                  color: ativo ? '#0369a1' : '#475569',
+                  padding: '0.36rem 0.72rem',
+                  borderRadius: '999px',
+                  border: ativo ? `1.5px solid ${chip.activeBorder}` : '1px solid #cbd5e1',
+                  background: ativo ? chip.activeBg : '#ffffff',
+                  color: ativo ? chip.activeColor : '#475569',
                   fontSize: '0.75rem',
-                  fontWeight: '700',
+                  fontWeight: '800',
                   cursor: 'pointer'
                 }}
               >
@@ -841,6 +1069,85 @@ export default function Companies() {
               </button>
             );
           })}
+
+          <select
+            aria-label="Filtrar por Setor / Departamento"
+            value={filtroDepartamento}
+            onChange={(e) => {
+              const novoDep = e.target.value;
+              setFiltroDepartamento(novoDep);
+              setFiltroEspecialista('todos');
+              setPagina(1);
+            }}
+            style={{
+              padding: '0.38rem 0.65rem',
+              borderRadius: '8px',
+              border: filtroDepartamento !== 'todos' ? '1.5px solid #0284c7' : '1px solid #cbd5e1',
+              background: '#ffffff',
+              color: '#1e293b',
+              fontSize: '0.78rem',
+              fontWeight: '600',
+              cursor: 'pointer'
+            }}
+          >
+            <option value="todos">Setor: Todos ({gruposEmpresas.length})</option>
+            {departamentosDisponiveis.map((d) => (
+              <option key={d.nome} value={d.nome}>
+                {d.nome} ({d.qtd})
+              </option>
+            ))}
+            {totalSemDepartamento > 0 && (
+              <option value="sem_departamento">Sem setor ({totalSemDepartamento})</option>
+            )}
+          </select>
+
+          <select
+            aria-label="Filtrar por Especialista (Closer)"
+            value={filtroEspecialista}
+            onChange={(e) => { setFiltroEspecialista(e.target.value); setPagina(1); }}
+            style={{
+              padding: '0.38rem 0.65rem',
+              borderRadius: '8px',
+              border: filtroEspecialista !== 'todos' ? '1.5px solid #0284c7' : '1px solid #cbd5e1',
+              background: '#ffffff',
+              color: '#1e293b',
+              fontSize: '0.78rem',
+              fontWeight: '600',
+              maxWidth: '260px',
+              cursor: 'pointer'
+            }}
+          >
+            <option value="todos">Especialista: Todos ({especialistasDisponiveis.length})</option>
+            {especialistasDisponiveis.map((esp) => (
+              <option key={esp.nome} value={esp.nome}>
+                {esp.nome} ({esp.qtd})
+              </option>
+            ))}
+          </select>
+
+          {(filtroClassificacao !== 'todos' || filtroDepartamento !== 'todos' || filtroEspecialista !== 'todos') && (
+            <button
+              type="button"
+              onClick={() => {
+                setFiltroClassificacao('todos');
+                setFiltroDepartamento('todos');
+                setFiltroEspecialista('todos');
+                setPagina(1);
+              }}
+              style={{
+                padding: '0.36rem 0.65rem',
+                borderRadius: '8px',
+                border: '1px solid #fecaca',
+                background: '#fef2f2',
+                color: '#b91c1c',
+                fontSize: '0.74rem',
+                fontWeight: '700',
+                cursor: 'pointer'
+              }}
+            >
+              Limpar carteira
+            </button>
+          )}
         </div>
       </div>
 
@@ -973,7 +1280,7 @@ export default function Companies() {
 
                         {g.isLeadBase ? (
                           <span
-                            title={g.vendedorDepartamento ? `Departamento: ${g.vendedorDepartamento}` : 'Empresa com vendedor identificado no ERP'}
+                            title={g.vendedorDepartamento ? `Setor: ${g.vendedorDepartamento}` : 'Empresa com especialista (closer) identificado no ERP'}
                             style={{
                               fontSize: '0.72rem',
                               fontWeight: '800',
@@ -988,7 +1295,7 @@ export default function Companies() {
                           </span>
                         ) : (
                           <span
-                            title="Empresa sem vendedor identificado no ERP"
+                            title="Empresa sem especialista (closer) identificado no ERP"
                             style={{
                               fontSize: '0.72rem',
                               fontWeight: '800',
@@ -1006,11 +1313,11 @@ export default function Companies() {
 
                       <div style={{ fontSize: '0.78rem', color: '#475569', marginTop: '0.22rem', display: 'flex', flexWrap: 'wrap', gap: '0.35rem 0.75rem', alignItems: 'center' }}>
                         <span>
-                          <strong>Vendedor:</strong>{' '}
+                          <strong>Especialista (Closer):</strong>{' '}
                           {g.isLeadBase ? (
                             <span style={{ color: '#0f172a', fontWeight: '600' }}>{g.vendedorNome}</span>
                           ) : (
-                            <span style={{ color: '#94a3b8' }}>Sem vendedor</span>
+                            <span style={{ color: '#94a3b8' }}>Sem especialista</span>
                           )}
                           {g.vendedorDepartamento ? (
                             <span style={{ color: '#64748b', fontSize: '0.73rem' }}> ({g.vendedorDepartamento})</span>
